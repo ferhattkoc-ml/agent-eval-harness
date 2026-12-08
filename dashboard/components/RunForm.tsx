@@ -252,7 +252,7 @@ export default function RunForm({ suites, profiles, text, readOnly, extra, limit
       </fieldset>
 
       {chosen.some((p) => p.kind !== "mock") ? (
-        <section aria-label={extra.pickedTitle} className="grid gap-3">
+        <section aria-label={extra.pickedTitle} className="grid gap-2">
           <h3 className="text-xs font-medium text-muted">{extra.pickedTitle}</h3>
           {resolved
             .filter(({ p }) => p.kind !== "mock")
@@ -264,9 +264,19 @@ export default function RunForm({ suites, profiles, text, readOnly, extra, limit
               const selectValue = k.sel === "" ? (first || (p.kind === "agent" ? "" : OTHER)) : k.sel;
               const otherShown = k.sel === OTHER || (p.kind === "api" && !first && k.sel === "");
               return (
-                <div key={p.id} className="rounded-lg border border-line p-3">
+                <details key={p.id} open={otherShown || undefined} className="group rounded-lg border border-line">
+                  <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                    <ChevronRight aria-hidden size={14} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
+                    <span className="font-medium">{p.label}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-subtle">
+                      {p.provider ? `${p.provider} · ` : p.agent ? `${p.agent} · ` : ""}
+                      {r.model || (p.kind === "agent" ? extra.agentDefault : "—")}
+                      {p.kind === "api" && r.pin !== null && r.pout !== null ? ` · $${usd(r.pin * 1000)} / $${usd(r.pout * 1000)} ${extra.perM}` : ""}
+                      {p.reasoning ? ` · ${extra.reasoning}: ${p.reasoning}` : ""}
+                    </span>
+                  </summary>
+                  <div className="border-t border-line px-3 pb-3 pt-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.label}</span>
                     <label className="flex items-center gap-2 text-xs text-muted">
                       {extra.which}
                       <select
@@ -308,19 +318,9 @@ export default function RunForm({ suites, profiles, text, readOnly, extra, limit
                     </div>
                   ) : null}
                   {otherShown && p.kind === "api" ? <p className="mt-1 text-[11px] text-subtle">{extra.priceHint}</p> : null}
-                  <p className="mt-2 text-xs text-subtle">
-                    <span className="font-medium text-muted">{extra.willRun}:</span>{" "}
-                    <span className="font-mono">
-                      {p.provider ? `${p.provider} · ` : p.agent ? `${p.agent} · ` : ""}
-                      {r.model || (p.kind === "agent" ? extra.agentDefault : "—")}
-                    </span>
-                    {p.kind === "api" && r.pin !== null && r.pout !== null ? (
-                      <span className="num font-mono"> · ${usd(r.pin * 1000)} / ${usd(r.pout * 1000)} {extra.perM}</span>
-                    ) : null}
-                    {p.reasoning ? <span> · {extra.reasoning}: {p.reasoning}</span> : null}
-                  </p>
-                  {p.kind === "agent" ? <p className="mt-1 text-[11px] text-subtle">{p.agent === "claude-code" ? extra.agentCost : extra.agentNoCost}</p> : null}
-                </div>
+                  {p.kind === "agent" ? <p className="mt-2 text-[11px] text-subtle">{p.agent === "claude-code" ? extra.agentCost : extra.agentNoCost}</p> : null}
+                  </div>
+                </details>
               );
             })}
         </section>
@@ -360,12 +360,13 @@ export default function RunForm({ suites, profiles, text, readOnly, extra, limit
         ) : null}
       </div>
       {needsBudget ? (
-        <div id="budget-hint" className="-mt-2 grid gap-0.5 text-[11px] text-subtle">
-          <p>{text.budgetHint}</p>
-          {chosen.length > 1 ? <p>{extra.totalHint}</p> : null}
-          {limits.per_model_max !== null ? <p>{budgetNum === null ? extra.defaultCap.replace("{n}", `$${usd(limits.per_model_max)}`) : budgetNum > limits.per_model_max ? extra.ceiling.replace("{n}", `$${usd(limits.per_model_max)}`) : ""}</p> : null}
-          {monthLeft !== null ? <p className={monthLeft === 0 ? "text-fail" : ""}>{monthLeft === 0 ? extra.monthUsed : extra.monthLeft.replace("{n}", `$${usd(monthLeft)}`)}</p> : null}
-        </div>
+        <p id="budget-hint" className="-mt-2 text-[11px] text-subtle">
+          {[
+            text.budgetHint,
+            limits.per_model_max !== null ? (budgetNum === null ? extra.defaultCap.replace("{n}", `$${usd(limits.per_model_max)}`) : budgetNum > limits.per_model_max ? extra.ceiling.replace("{n}", `$${usd(limits.per_model_max)}`) : "") : "",
+          ].filter(Boolean).join(" ")}
+          {monthLeft !== null ? <span className={monthLeft === 0 ? "text-fail" : ""}> {monthLeft === 0 ? extra.monthUsed : extra.monthLeft.replace("{n}", `$${usd(monthLeft)}`)}</span> : null}
+        </p>
       ) : null}
 
       <div className="grid gap-2 text-sm">

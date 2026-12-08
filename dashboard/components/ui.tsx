@@ -54,3 +54,20 @@ export function Empty({ title, children }: { title: string; children: ReactNode 
     </Card>
   );
 }
+
+/** A thin bar with the number printed next to it, so the value is never conveyed by length alone. */
+export function Meter({ value, label }: { value: number; label: string }) {
+  const pct = Math.max(0, Math.min(1, value)) * 100;
+  return (
+    <div className="flex items-center gap-2">
+      <div role="img" aria-label={label} className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-surface-2">
+        <div className="h-full rounded-full bg-fg" style={{ width: `${pct}%` }} />
+      </div>
+      <span className="num font-mono text-xs">{Math.round(pct)}%</span>
+    </div>
+  );
+}
+
+export function Chip({ children }: { children: ReactNode }) {
+  return <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted">{children}</span>;
+}

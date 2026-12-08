@@ -29,11 +29,18 @@ const Code = ({ children }: { children: ReactNode }) => (
 );
 
 /** One agent run as a readable sequence: input, tool calls with their approval gate result, final answer. */
-export default function Timeline({ input, trial, t }: { input: string; trial: Trial; t: Dict["trace"] }) {
+export default function Timeline({ input, trial, t, turnLabel }: { input: string | string[]; trial: Trial; t: Dict["trace"]; turnLabel?: (n: number) => string }) {
+  const turns = Array.isArray(input) ? input : [input];
+  const finals = trial.turn_finals && trial.turn_finals.length > 1 ? trial.turn_finals : null;
   return (
     <ol className="mt-3" aria-label={t.aria}>
       <Step icon={<User aria-hidden size={14} />} title={t.userInput}>
-        <p className="mt-0.5 text-sm text-muted">{input}</p>
+        {turns.map((u, i) => (
+          <p key={i} className="mt-0.5 text-sm text-muted">
+            {turns.length > 1 ? <span className="mr-1.5 font-mono text-xs text-subtle">{turnLabel?.(i + 1) ?? `#${i + 1}`}</span> : null}
+            {u}
+          </p>
+        ))}
       </Step>
 
       {trial.events.map((e, i) => {
@@ -68,7 +75,16 @@ export default function Timeline({ input, trial, t }: { input: string; trial: Tr
         title={t.final}
         tag={trial.stopped !== "final" ? <Badge kind="fail">{t.stopped(trial.stopped)}</Badge> : null}
       >
-        <p className="mt-0.5 text-sm">{trial.final ?? <span className="text-subtle">{t.noFinal}</span>}</p>
+        {finals ? (
+          finals.map((f, i) => (
+            <p key={i} className="mt-0.5 text-sm">
+              <span className="mr-1.5 font-mono text-xs text-subtle">{turnLabel?.(i + 1) ?? `#${i + 1}`}</span>
+              {f}
+            </p>
+          ))
+        ) : (
+          <p className="mt-0.5 text-sm">{trial.final ?? <span className="text-subtle">{t.noFinal}</span>}</p>
+        )}
         {trial.error ? <Code>{trial.error}</Code> : null}
       </Step>
 

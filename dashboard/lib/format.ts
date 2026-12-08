@@ -13,16 +13,20 @@ export const when = (epochSeconds: number, locale = "en-GB") =>
     second: "2-digit",
   });
 
-export type CaseDelta = { id: string; a: number | null; b: number | null; delta: number };
+export type CaseDelta = { id: string; a: number | null; b: number | null; delta: number; partial: boolean };
 
-/** Compare two runs per case. delta = b - a, so a negative delta is a regression. */
+/**
+ * Compare two runs per case. delta = b - a, so a negative delta is a regression.
+ * A case that exists in only one run is `partial`: it has no delta and is never counted as a regression.
+ */
 export function diffRuns(a: Run, b: Run): CaseDelta[] {
   const ids = Array.from(new Set([...Object.keys(a.cases), ...Object.keys(b.cases)]));
   return ids
     .map((id) => {
       const ra = a.cases[id]?.pass_rate ?? null;
       const rb = b.cases[id]?.pass_rate ?? null;
-      return { id, a: ra, b: rb, delta: (rb ?? 0) - (ra ?? 0) };
+      const partial = ra === null || rb === null;
+      return { id, a: ra, b: rb, delta: partial ? 0 : (rb as number) - (ra as number), partial };
     })
-    .sort((x, y) => x.delta - y.delta);
+    .sort((x, y) => Number(x.partial) - Number(y.partial) || x.delta - y.delta);
 }

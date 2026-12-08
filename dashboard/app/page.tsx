@@ -1,18 +1,21 @@
 import Link from "next/link";
+import CostChart from "@/components/CostChart";
 import RunRows from "@/components/RunRows";
+import SuiteTabs from "@/components/SuiteTabs";
 import TrendChart from "@/components/TrendChart";
 import { Badge, Card, Empty, PageTitle, Stat } from "@/components/ui";
 import { diffRuns, money, pct, when } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { listRuns } from "@/lib/runs";
+import { groupOf, percentCI } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
-export default async function Overview() {
-  const { t, lang } = await useT();
+export default async function Overview({ searchParams }: { searchParams: Promise<{ suite?: string }> }) {
+  const { t } = await useT();
   const o = t.overview;
-  const runs = await listRuns();
-  if (runs.length === 0) {
+  const all = await listRuns();
+  if (all.length === 0) {
     return (
       <>
         <PageTitle title={o.title} />
@@ -21,28 +24,41 @@ export default async function Overview() {
     );
   }
 
+  const sp = await searchParams;
+  const groups = [...new Set(all.map(groupOf))];
+  const active = sp.suite && groups.includes(sp.suite) ? sp.suite : groupOf(all[all.length - 1]);
+  const runs = all.filter((r) => groupOf(r) === active);
+
   const latest = runs[runs.length - 1];
   const prev = runs.length > 1 ? runs[runs.length - 2] : null;
   const total = Object.keys(latest.cases).length;
-  const regressions = prev ? diffRuns(prev, latest).filter((d) => d.delta < -1e-9) : [];
+  const regressions = prev ? diffRuns(prev, latest).filter((d) => !d.partial && d.delta < -1e-9) : [];
   const change = prev ? Math.round((latest.mean_pass_rate - prev.mean_pass_rate) * 100) : null;
   const w = (n: number) => when(n, t.locale);
+  const variant = (r: (typeof runs)[number]) => r.suite.match(/\[(.*)\]/)?.[1] ?? "";
 
   const trend = runs.map((r, i) => ({
     name: `#${i + 1}`,
-    label: r.label || r.suite,
+    label: `${r.label || r.suite} ${variant(r)}`.trim(),
     pass: Math.round(r.mean_pass_rate * 100),
     reliable: Math.round((r.reliable_cases / Math.max(1, Object.keys(r.cases).length)) * 100),
   }));
   const last = trend[trend.length - 1];
+  const cost = runs.map((r, i) => ({ name: `#${i + 1}`, label: trend[i].label, cost: r.total_cost }));
 
   return (
     <>
       <PageTitle title={o.title} sub={o.sub(runs.length, w(latest.created_at), latest.suite)} />
+      <SuiteTabs groups={groups} active={active} label={t.common.suite} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t.common.meanPass} value={pct(latest.mean_pass_rate)} hint={change === null ? o.first : o.vsPrev(change)} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat
+          label={t.common.meanPass}
+          value={pct(latest.mean_pass_rate)}
+          hint={[change === null ? o.first : o.vsPrev(change), latest.pass_ci ? o.ciHint(percentCI(latest.pass_ci)) : ""].filter(Boolean).join(" · ")}
+        />
         <Stat label={t.common.fullyReliable} value={`${latest.reliable_cases}/${total}`} hint={t.common.everyTrialPassed} />
+        <Stat label={o.flakyStat} value={latest.flaky_cases ?? "–"} hint={o.flakyHint} />
         <Stat label={o.runCost} value={money(latest.total_cost)} hint={o.trialsPerCase(latest.trials_per_case)} />
         <Stat label={o.regressions} value={prev ? regressions.length : "–"} hint={prev ? o.vsBefore(w(prev.created_at)) : o.needTwo} />
       </div>
@@ -73,7 +89,7 @@ export default async function Overview() {
             </div>
           ) : (
             <ul className="mt-2 space-y-2">
-              {regressions.map((d) => (
+              {regressions.slice(0, 8).map((d) => (
                 <li key={d.id} className="flex items-center justify-between gap-2 text-sm">
                   <Link href={`/runs/${latest.id}/cases/${d.id}`} className="min-w-0 truncate font-mono text-xs underline-offset-2 hover:underline">
                     {d.id}
@@ -83,6 +99,7 @@ export default async function Overview() {
                   </span>
                 </li>
               ))}
+              {regressions.length > 8 ? <li className="text-xs text-subtle">+{regressions.length - 8}</li> : null}
             </ul>
           )}
           {prev ? (
@@ -95,6 +112,20 @@ export default async function Overview() {
           ) : null}
         </Card>
       </div>
+
+      <Card className="mt-4 min-w-0 p-4">
+        <CostChart
+          data={cost}
+          text={{
+            title: o.costTitle,
+            series: o.costSeries,
+            showTable: t.chart.showTable,
+            showChart: t.chart.showChart,
+            colRun: t.chart.colRun,
+            summary: `${o.costTitle}: ${cost.map((c) => `${c.name} $${c.cost.toFixed(4)}`).join(", ")}`,
+          }}
+        />
+      </Card>
 
       <Card className="mt-4 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3">

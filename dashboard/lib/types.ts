@@ -15,6 +15,7 @@ export type Trial = {
   passed: boolean;
   checks: Check[];
   final: string | null;
+  turn_finals?: string[];
   stopped: string;
   error: string | null;
   llm_calls: number;
@@ -31,7 +32,9 @@ export type CaseRec = {
   avg_cost: number;
   avg_latency_ms: number;
   failures: string[];
-  input: string;
+  flaky?: boolean;
+  ci?: [number, number];
+  input: string | string[];
   expect: Record<string, unknown>;
   approver: string;
   tags: string[];
@@ -47,5 +50,7 @@ export type Run = {
   mean_pass_rate: number;
   reliable_cases: number;
   total_cost: number;
+  flaky_cases?: number;
+  pass_ci?: [number, number];
   cases: Record<string, CaseRec>;
 };

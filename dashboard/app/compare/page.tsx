@@ -25,8 +25,9 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
   const b = byId.get(sp.b ?? "") ?? runs[runs.length - 1];
   const a = byId.get(sp.a ?? "") ?? runs[runs.length - 2];
   const rows = diffRuns(a, b);
-  const regress = rows.filter((r) => r.delta < -1e-9).length;
-  const improve = rows.filter((r) => r.delta > 1e-9).length;
+  const regress = rows.filter((r) => !r.partial && r.delta < -1e-9).length;
+  const improve = rows.filter((r) => !r.partial && r.delta > 1e-9).length;
+  const partialCount = rows.filter((r) => r.partial).length;
   const label = (r: (typeof runs)[number], i: number) => `#${i + 1} ${r.label || r.suite} · ${when(r.created_at, t.locale)}`;
 
   return (
@@ -59,24 +60,26 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {regress ? <Badge kind="fail">{c.regressed(regress)}</Badge> : <Badge kind="pass">{t.overview.noReg}</Badge>}
         {improve ? <Badge kind="pass">{c.improved(improve)}</Badge> : null}
+        {partialCount ? <Badge kind="neutral">{c.partialBadge(partialCount)}</Badge> : null}
         <span className="num ml-1 font-mono text-xs text-muted">{c.meanLine(pct(a.mean_pass_rate), pct(b.mean_pass_rate))}</span>
       </div>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-line bg-surface-2 text-left text-xs text-subtle">
               <tr>
                 <th className="px-4 py-2 font-medium">{c.th.case}</th>
                 <th className="px-4 py-2 font-medium">{c.th.base}</th>
                 <th className="px-4 py-2 font-medium">{c.th.cand}</th>
                 <th className="px-4 py-2 font-medium">{c.th.change}</th>
+                <th className="px-4 py-2 font-medium"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
-                const down = r.delta < -1e-9;
-                const up = r.delta > 1e-9;
+                const down = !r.partial && r.delta < -1e-9;
+                const up = !r.partial && r.delta > 1e-9;
                 const Icon = down ? ArrowDownRight : up ? ArrowUpRight : Equal;
                 return (
                   <tr key={r.id} className="border-b border-line last:border-0 hover:bg-surface-2">
@@ -92,11 +95,22 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
                     <td className="num px-4 py-2 font-mono">{r.a === null ? "–" : pct(r.a)}</td>
                     <td className="num px-4 py-2 font-mono">{r.b === null ? "–" : pct(r.b)}</td>
                     <td className="px-4 py-2">
-                      <span className={`num inline-flex items-center gap-1 font-mono text-xs ${down ? "text-fail" : up ? "text-pass" : "text-subtle"}`}>
-                        <Icon aria-hidden size={14} />
-                        {down ? c.reg : up ? c.imp : c.same} {r.delta > 0 ? "+" : ""}
-                        {Math.round(r.delta * 100)} {t.common.pts}
-                      </span>
+                      {r.partial ? (
+                        <span className="font-mono text-xs text-subtle">{c.partial}</span>
+                      ) : (
+                        <span className={`num inline-flex items-center gap-1 font-mono text-xs ${down ? "text-fail" : up ? "text-pass" : "text-subtle"}`}>
+                          <Icon aria-hidden size={14} />
+                          {down ? c.reg : up ? c.imp : c.same} {r.delta > 0 ? "+" : ""}
+                          {Math.round(r.delta * 100)} {t.common.pts}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2">
+                      {a.cases[r.id] && b.cases[r.id] ? (
+                        <Link href={`/compare/${r.id}?a=${a.id}&b=${b.id}`} className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline">
+                          {c.traces}
+                        </Link>
+                      ) : null}
                     </td>
                   </tr>
                 );

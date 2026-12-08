@@ -1,11 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import CaseHistory from "@/components/CaseHistory";
 import Timeline from "@/components/Timeline";
-import { Badge, Card, PageTitle } from "@/components/ui";
+import { Badge, Card, Chip, PageTitle } from "@/components/ui";
 import { ms, pct } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { getRun } from "@/lib/runs";
+import { getRun, listRuns } from "@/lib/runs";
+import { groupOf, inputText, percentCI } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,15 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
   const c = run?.cases[cid];
   if (!run || !c) notFound();
 
+  // pass rate of this case across all earlier and later runs of the same suite
+  const history = (await listRuns())
+    .filter((r) => groupOf(r) === groupOf(run) && r.cases[cid])
+    .map((r, i) => ({
+      name: `#${i + 1}`,
+      label: `${r.label || r.suite}${r.id === run.id ? " ●" : ""}`,
+      rate: Math.round(r.cases[cid].pass_rate * 100),
+    }));
+
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-subtle">
@@ -26,12 +37,18 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
         <span aria-hidden> / </span>
         <span className="font-mono">{cid}</span>
       </nav>
-      <PageTitle title={cid} sub={t.caseDetail.sub(pct(c.pass_rate), c.trials.length)} />
+      <PageTitle title={cid} sub={`${t.caseDetail.sub(pct(c.pass_rate), c.trials.length)} · ${t.common.ci} ${percentCI(c.ci)}`} />
+      <div className="-mt-3 mb-4 flex flex-wrap gap-1.5">
+        {c.flaky ? <Badge kind="warn">{t.common.flaky}</Badge> : null}
+        {(c.tags ?? []).map((g) => (
+          <Chip key={g}>{g}</Chip>
+        ))}
+      </div>
 
       <Card className="mb-4 grid gap-4 p-4 md:grid-cols-2">
         <div className="min-w-0">
           <h2 className="text-xs font-medium uppercase tracking-wide text-subtle">{t.caseDetail.input}</h2>
-          <p className="mt-1 text-sm">{c.input}</p>
+          <p className="mt-1 text-sm">{inputText(c.input)}</p>
           <p className="mt-3 text-xs text-muted">
             {t.caseDetail.approver} <span className="font-mono">{c.approver}</span>
           </p>
@@ -43,6 +60,22 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
           </pre>
         </div>
       </Card>
+
+      {history.length > 1 ? (
+        <Card className="mb-4 min-w-0 p-4">
+          <CaseHistory
+            data={history}
+            text={{
+              title: t.caseDetail.history,
+              aria: t.caseDetail.historyAria(history.length),
+              showTable: t.caseDetail.historyShowTable,
+              showChart: t.caseDetail.historyShowChart,
+              colRun: t.caseDetail.colRun,
+              colRate: t.caseDetail.colRate,
+            }}
+          />
+        </Card>
+      ) : null}
 
       <h2 className="mb-2 text-sm font-semibold">{t.caseDetail.trials}</h2>
       <div className="space-y-2">
@@ -70,7 +103,7 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
                       ))}
                   </ul>
                 ) : null}
-                <Timeline input={c.input} trial={tr} t={t.trace} />
+                <Timeline input={c.input} trial={tr} t={t.trace} turnLabel={t.caseDetail.turn} />
               </div>
             </details>
           </Card>

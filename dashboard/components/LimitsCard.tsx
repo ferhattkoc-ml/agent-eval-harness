@@ -6,7 +6,7 @@ import type { Limits } from "@/lib/config";
 
 export type LimitsText = {
   title: string; hint: string; perModel: string; perJob: string; monthly: string; none: string; thisMonth: string;
-  save: string; saving: string; saved: string; perModelHint: string; readOnly: string;
+  save: string; saving: string; saved: string; perModelHint: string; monthlyNote: string; readOnly: string;
 };
 
 const show = (n: number | null) => (n === null ? "" : String(n));
@@ -77,6 +77,7 @@ export default function LimitsCard({ initial, spent, text, readOnly }: { initial
             <div className={`h-full ${pctUsed >= 90 ? "bg-fail" : pctUsed >= 70 ? "bg-warn" : "bg-fg"}`} style={{ width: `${pctUsed}%` }} />
           </div>
         ) : null}
+        <p className="mt-1 text-[11px] text-subtle">{text.monthlyNote}</p>
       </div>
       {error ? (
         <p role="alert" className="mt-2 text-xs text-fail">

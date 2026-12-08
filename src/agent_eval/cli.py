@@ -109,7 +109,7 @@ def _run_one(args: argparse.Namespace) -> int:
             cap, why = effective_cap(limits, args.max_cost, job_spent=getattr(args, "job_spent", 0.0), month=month_spent(runs_dir))
         except ValueError as exc:
             raise SystemExit(f"not started: {exc}")
-        if cap is not None and (args.max_cost is None or cap < args.max_cost - 1e-12):
+        if cap is not None and not (uncappable and requested_cap is None) and (args.max_cost is None or cap < args.max_cost - 1e-12):
             print(f"cost limit ${cap:.4f} applies: {why}")
         if cap is not None and uncappable and requested_cap is None and not getattr(args, "accept_uncapped", False):
             raise SystemExit(f"limits are set, but '{args.agent}' does not report cost so they cannot be enforced on it. Run it with --accept-uncapped to go ahead anyway, or use a smaller --trials.")

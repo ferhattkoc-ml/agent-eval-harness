@@ -4,8 +4,8 @@ export const pct = (n: number) => `${Math.round(n * 100)}%`;
 export const money = (n: number) => `$${n.toFixed(4)}`;
 export const ms = (n: number) => (n < 1 ? "<1 ms" : `${n.toFixed(n < 10 ? 1 : 0)} ms`);
 
-export const when = (epochSeconds: number) =>
-  new Date(epochSeconds * 1000).toLocaleString("en-GB", {
+export const when = (epochSeconds: number, locale = "en-GB") =>
+  new Date(epochSeconds * 1000).toLocaleString(locale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",

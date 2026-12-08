@@ -9,21 +9,23 @@ export type TrendPoint = { name: string; label: string; pass: number; reliable: 
  * Two series told apart by line style and marker shape, not color alone.
  * A table view is always available for screen readers and exact values.
  */
-export default function TrendChart({ data }: { data: TrendPoint[] }) {
+export type TrendText = { title: string; showTable: string; showChart: string; seriesPass: string; seriesReliable: string; colRun: string; summary: string };
+
+export default function TrendChart({ data, text }: { data: TrendPoint[]; text: TrendText }) {
   const [table, setTable] = useState(false);
-  const summary = `Pass rate and fully reliable case share across ${data.length} runs. Latest: ${data.at(-1)?.pass ?? 0}% pass, ${data.at(-1)?.reliable ?? 0}% reliable.`;
+  const summary = text.summary;
 
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Trend across runs</h2>
+        <h2 className="text-sm font-semibold">{text.title}</h2>
         <button
           type="button"
           onClick={() => setTable((v) => !v)}
           aria-pressed={table}
           className="min-h-8 rounded-md border border-line px-2.5 text-xs font-medium text-muted hover:bg-surface-2"
         >
-          {table ? "Show chart" : "Show table"}
+          {table ? text.showChart : text.showTable}
         </button>
       </div>
 
@@ -33,9 +35,9 @@ export default function TrendChart({ data }: { data: TrendPoint[] }) {
             <caption className="sr-only">{summary}</caption>
             <thead className="text-left text-xs text-subtle">
               <tr>
-                <th className="py-1.5 pr-4 font-medium">Run</th>
-                <th className="py-1.5 pr-4 font-medium">Mean pass rate</th>
-                <th className="py-1.5 font-medium">Fully reliable cases</th>
+                <th className="py-1.5 pr-4 font-medium">{text.colRun}</th>
+                <th className="py-1.5 pr-4 font-medium">{text.seriesPass}</th>
+                <th className="py-1.5 font-medium">{text.seriesReliable}</th>
               </tr>
             </thead>
             <tbody>
@@ -75,11 +77,11 @@ export default function TrendChart({ data }: { data: TrendPoint[] }) {
                   color: "var(--fg)",
                 }}
                 formatter={(v) => `${v}%`}
-                labelFormatter={(_, p) => (p?.[0]?.payload as TrendPoint | undefined)?.label || "run"}
+                labelFormatter={(_, p) => (p?.[0]?.payload as TrendPoint | undefined)?.label || ""}
               />
               <Legend verticalAlign="top" height={28} iconType="plainline" wrapperStyle={{ fontSize: 12, color: "var(--muted)" }} />
               <Line
-                name="Mean pass rate"
+                name={text.seriesPass}
                 dataKey="pass"
                 stroke="var(--fg)"
                 strokeWidth={2}
@@ -87,7 +89,7 @@ export default function TrendChart({ data }: { data: TrendPoint[] }) {
                 isAnimationActive={false}
               />
               <Line
-                name="Fully reliable cases"
+                name={text.seriesReliable}
                 dataKey="reliable"
                 stroke="var(--subtle)"
                 strokeWidth={2}

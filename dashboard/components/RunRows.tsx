@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { money, pct, when } from "@/lib/format";
+import type { Dict } from "@/lib/i18n";
+import type { Run } from "@/lib/types";
+
+export default function RunRows({ runs, t }: { runs: Run[]; t: Dict }) {
+  const th = t.overview.th;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[560px] text-sm">
+        <thead className="border-y border-line bg-surface-2 text-left text-xs text-subtle">
+          <tr>
+            <th className="px-4 py-2 font-medium">{th.run}</th>
+            <th className="px-4 py-2 font-medium">{th.when}</th>
+            <th className="px-4 py-2 font-medium">{th.pass}</th>
+            <th className="px-4 py-2 font-medium">{th.reliable}</th>
+            <th className="px-4 py-2 font-medium">{th.cost}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id} className="border-b border-line last:border-0 hover:bg-surface-2">
+              <td className="px-4 py-2">
+                <Link href={`/runs/${r.id}`} className="font-medium underline-offset-2 hover:underline">
+                  {r.label || r.suite}
+                </Link>
+                <span className="ml-2 font-mono text-xs text-subtle">{r.suite}</span>
+              </td>
+              <td className="num px-4 py-2 text-muted">{when(r.created_at, t.locale)}</td>
+              <td className="num px-4 py-2 font-mono">{pct(r.mean_pass_rate)}</td>
+              <td className="num px-4 py-2 font-mono">
+                {r.reliable_cases}/{Object.keys(r.cases).length}
+              </td>
+              <td className="num px-4 py-2 font-mono text-muted">{money(r.total_cost)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

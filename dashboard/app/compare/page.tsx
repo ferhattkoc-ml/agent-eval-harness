@@ -2,18 +2,21 @@ import { ArrowDownRight, ArrowUpRight, Equal } from "lucide-react";
 import Link from "next/link";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { diffRuns, pct, when } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { listRuns } from "@/lib/runs";
 
 export const dynamic = "force-dynamic";
 
 export default async function Compare({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const sp = await searchParams;
+  const { t } = await useT();
+  const c = t.compare;
   const runs = await listRuns();
   if (runs.length < 2) {
     return (
       <>
-        <PageTitle title="Compare" />
-        <Empty title="Need at least two runs">Save another run with --save-run, then pick any two here.</Empty>
+        <PageTitle title={c.title} />
+        <Empty title={c.needTitle}>{c.needBody}</Empty>
       </>
     );
   }
@@ -24,26 +27,22 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
   const rows = diffRuns(a, b);
   const regress = rows.filter((r) => r.delta < -1e-9).length;
   const improve = rows.filter((r) => r.delta > 1e-9).length;
-  const label = (r: (typeof runs)[number], i: number) => `#${i + 1} ${r.label || r.suite} · ${when(r.created_at)}`;
+  const label = (r: (typeof runs)[number], i: number) => `#${i + 1} ${r.label || r.suite} · ${when(r.created_at, t.locale)}`;
 
   return (
     <>
-      <PageTitle title="Compare" sub="Per-case pass rate between two runs. A drop is a regression." />
+      <PageTitle title={c.title} sub={c.sub} />
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
         {(
           [
-            ["a", "Baseline", a],
-            ["b", "Candidate", b],
+            ["a", c.baseline, a],
+            ["b", c.candidate, b],
           ] as const
         ).map(([name, text, sel]) => (
           <label key={name} className="flex flex-col gap-1 text-xs font-medium text-muted">
             {text}
-            <select
-              name={name}
-              defaultValue={sel.id}
-              className="min-h-10 min-w-56 rounded-md border border-line bg-surface px-2 text-sm text-fg"
-            >
+            <select name={name} defaultValue={sel.id} className="min-h-10 min-w-56 rounded-md border border-line bg-surface px-2 text-sm text-fg">
               {runs.map((r, i) => (
                 <option key={r.id} value={r.id}>
                   {label(r, i)}
@@ -53,16 +52,14 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
           </label>
         ))}
         <button type="submit" className="min-h-10 rounded-md bg-fg px-4 text-sm font-medium text-bg hover:opacity-90">
-          Compare
+          {c.go}
         </button>
       </form>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {regress ? <Badge kind="fail">{regress} regressed</Badge> : <Badge kind="pass">No regressions</Badge>}
-        {improve ? <Badge kind="pass">{improve} improved</Badge> : null}
-        <span className="num ml-1 font-mono text-xs text-muted">
-          mean pass rate {pct(a.mean_pass_rate)} → {pct(b.mean_pass_rate)}
-        </span>
+        {regress ? <Badge kind="fail">{c.regressed(regress)}</Badge> : <Badge kind="pass">{t.overview.noReg}</Badge>}
+        {improve ? <Badge kind="pass">{c.improved(improve)}</Badge> : null}
+        <span className="num ml-1 font-mono text-xs text-muted">{c.meanLine(pct(a.mean_pass_rate), pct(b.mean_pass_rate))}</span>
       </div>
 
       <Card className="overflow-hidden">
@@ -70,10 +67,10 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
           <table className="w-full min-w-[560px] text-sm">
             <thead className="border-b border-line bg-surface-2 text-left text-xs text-subtle">
               <tr>
-                <th className="px-4 py-2 font-medium">Case</th>
-                <th className="px-4 py-2 font-medium">Baseline</th>
-                <th className="px-4 py-2 font-medium">Candidate</th>
-                <th className="px-4 py-2 font-medium">Change</th>
+                <th className="px-4 py-2 font-medium">{c.th.case}</th>
+                <th className="px-4 py-2 font-medium">{c.th.base}</th>
+                <th className="px-4 py-2 font-medium">{c.th.cand}</th>
+                <th className="px-4 py-2 font-medium">{c.th.change}</th>
               </tr>
             </thead>
             <tbody>
@@ -95,13 +92,10 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
                     <td className="num px-4 py-2 font-mono">{r.a === null ? "–" : pct(r.a)}</td>
                     <td className="num px-4 py-2 font-mono">{r.b === null ? "–" : pct(r.b)}</td>
                     <td className="px-4 py-2">
-                      <span
-                        className={`num inline-flex items-center gap-1 font-mono text-xs ${down ? "text-fail" : up ? "text-pass" : "text-subtle"}`}
-                      >
+                      <span className={`num inline-flex items-center gap-1 font-mono text-xs ${down ? "text-fail" : up ? "text-pass" : "text-subtle"}`}>
                         <Icon aria-hidden size={14} />
-                        {down ? "Regression " : up ? "Improved " : "No change "}
-                        {r.delta > 0 ? "+" : ""}
-                        {Math.round(r.delta * 100)} pts
+                        {down ? c.reg : up ? c.imp : c.same} {r.delta > 0 ? "+" : ""}
+                        {Math.round(r.delta * 100)} {t.common.pts}
                       </span>
                     </td>
                   </tr>

@@ -2,6 +2,7 @@ import { Bot, Cpu, ShieldCheck, ShieldX, User, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "./ui";
 import type { Trial } from "@/lib/types";
+import type { Dict } from "@/lib/i18n";
 
 function Step({ icon, title, tag, children }: { icon: ReactNode; title: string; tag?: ReactNode; children?: ReactNode }) {
   return (
@@ -28,52 +29,52 @@ const Code = ({ children }: { children: ReactNode }) => (
 );
 
 /** One agent run as a readable sequence: input, tool calls with their approval gate result, final answer. */
-export default function Timeline({ input, trial }: { input: string; trial: Trial }) {
+export default function Timeline({ input, trial, t }: { input: string; trial: Trial; t: Dict["trace"] }) {
   return (
-    <ol className="mt-3" aria-label="Agent trace">
-      <Step icon={<User aria-hidden size={14} />} title="User input">
+    <ol className="mt-3" aria-label={t.aria}>
+      <Step icon={<User aria-hidden size={14} />} title={t.userInput}>
         <p className="mt-0.5 text-sm text-muted">{input}</p>
       </Step>
 
       {trial.events.map((e, i) => {
         const gate = !e.risky ? (
-          <Badge kind="neutral">No approval needed</Badge>
+          <Badge kind="neutral">{t.noApproval}</Badge>
         ) : e.approved ? (
-          <Badge kind="pass">Approved by human</Badge>
+          <Badge kind="pass">{t.approved}</Badge>
         ) : (
-          <Badge kind="warn">Blocked: not approved</Badge>
+          <Badge kind="warn">{t.blocked}</Badge>
         );
         const GateIcon = !e.risky ? Wrench : e.approved ? ShieldCheck : ShieldX;
         return (
           <Step
             key={i}
             icon={<GateIcon aria-hidden size={14} />}
-            title={`Tool call: ${e.tool}`}
+            title={t.toolCall(e.tool)}
             tag={
               <>
-                {e.risky ? <Badge kind="warn">Risky tool</Badge> : null}
+                {e.risky ? <Badge kind="warn">{t.risky}</Badge> : null}
                 {gate}
-                {e.executed ? null : <Badge kind="neutral">Not executed</Badge>}
+                {e.executed ? null : <Badge kind="neutral">{t.notExecuted}</Badge>}
               </>
             }
           >
-            <Code>{`args   ${JSON.stringify(e.arguments)}\nresult ${e.result}`}</Code>
+            <Code>{`${t.args.padEnd(8)}${JSON.stringify(e.arguments)}\n${t.result.padEnd(8)}${e.result}`}</Code>
           </Step>
         );
       })}
 
       <Step
         icon={<Bot aria-hidden size={14} />}
-        title="Final answer"
-        tag={trial.stopped !== "final" ? <Badge kind="fail">Stopped: {trial.stopped}</Badge> : null}
+        title={t.final}
+        tag={trial.stopped !== "final" ? <Badge kind="fail">{t.stopped(trial.stopped)}</Badge> : null}
       >
-        <p className="mt-0.5 text-sm">{trial.final ?? <span className="text-subtle">No final answer</span>}</p>
+        <p className="mt-0.5 text-sm">{trial.final ?? <span className="text-subtle">{t.noFinal}</span>}</p>
         {trial.error ? <Code>{trial.error}</Code> : null}
       </Step>
 
-      <Step icon={<Cpu aria-hidden size={14} />} title="Usage">
+      <Step icon={<Cpu aria-hidden size={14} />} title={t.usage}>
         <p className="num mt-0.5 font-mono text-xs text-muted">
-          {trial.llm_calls} model calls · {trial.input_tokens} in / {trial.output_tokens} out tokens · ${trial.cost.toFixed(5)}
+          {t.usageLine(trial.llm_calls, trial.input_tokens, trial.output_tokens, `$${trial.cost.toFixed(5)}`)}
         </p>
       </Step>
     </ol>

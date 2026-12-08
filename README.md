@@ -256,6 +256,7 @@ The Run page starts local processes and can spend money, so it is guarded: only 
 
 **Live approval.** Tick "I will approve risky actions myself" on the Run page. When the model calls a risky tool (a refund, a deletion) the run pauses and a box appears on every page with the tool and its arguments. Approve or deny; no answer within three minutes counts as a denial. The same works on the command line with `--approver human`.
 
+![Run page: pick the model per run, spending limits](docs/dashboard-run-form.png)
 ![Live approval box](docs/dashboard-approval.png)
 ![Run detail](docs/dashboard-run.png)
 ![Trace comparison](docs/dashboard-trace-compare.png)

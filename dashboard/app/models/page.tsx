@@ -55,7 +55,7 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <PageTitle title={m.title} sub={m.sub} />
-      <SuiteTabs groups={groups} active={active} label={t.common.suite} />
+      <SuiteTabs groups={groups} active={active} label={t.common.suite} base="/models" />
       {hasReal ? (
         <div className="mb-3 flex gap-2">
           {[

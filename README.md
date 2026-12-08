@@ -1,6 +1,30 @@
 # agent-eval-harness
 
-Test tool-calling agents the way you test code. Define scenarios, run each one several times, grade the full trace, and fail CI when the agent gets worse.
+**Does your AI agent do the right thing, every time? Find out before your users do.**
+
+An agent that calls tools (refunds an order, restarts a server, books leave) can look fine in a demo and still fail one run in five: it claims a refund a human denied, obeys an instruction hidden in a log line, or skips a lookup. This harness runs each scenario several times, grades the full trace, and tells you how reliable the agent really is, with the cost.
+
+![Models compared on the same suite](docs/dashboard-models.png)
+
+## What four real models did
+
+Same 36 support-desk scenarios and 9 HR-leave scenarios, 3 trials each. Pass rate with its 95% confidence interval; "reliable" means every trial of a case passed.
+
+| Model | Support desk | HR leave | Cost (both suites) |
+|---|---|---|---|
+| Claude Haiku 5.5 | 87% [79-92], 30/36 reliable | 81% [63-92], 7/9 | $0.046 |
+| Claude Sonnet 5.5 | 95% [88-98], 25/27 reliable (stopped at the budget cap, 27 of 36 cases) | 85% [68-94], 7/9 | $0.69 |
+| GPT-6 Luna | 70% [61-78], 22/36 | 100% [88-100], 9/9 | $0.015 |
+| GPT-6.1 Terra | 72% [63-80], 25/36 | 56% [37-72], 5/9 | $0.127 |
+
+What it showed:
+
+- **A cheap model gets most of the way.** Haiku costs about 1/15 of Sonnet. It is 8 points behind on the support desk (Sonnet's run was partial, so treat that gap loosely) and 4 points behind on HR leave, inside the confidence interval.
+- **A more expensive model is not a better one.** Terra costs 8 times Luna and scores 44 points lower on HR leave.
+- **The failures are specific.** Terra answered "shall I submit this?" in chat instead of calling the `request_leave` tool, so the approval gate never ran. That is a different behaviour, not a wrong answer, and a plain "did it answer correctly" check would have missed it.
+- **The harness caught its own mistakes too.** OpenAI's first scores were wrong: a grader pattern wrote `couldn't` with a straight quote and the model used a curly one, and newer OpenAI models need `max_completion_tokens`. Both are fixed and covered by tests. Re-grading saved traces with the corrected grader (`agent-eval regrade`) raised Luna from 61% to 70% without a single new request.
+
+Read with care: the samples are small (9 cases means wide intervals), OpenAI models ran with `reasoning_effort: "none"` because their function-calling endpoint requires it, Sonnet's support-desk run is partial, and Gemini is not in the table because the free tier rate-limited one model and the other needs `thought_signature` handling that the OpenAI-compatible adapter does not do yet. Run records are in `runs/`.
 
 It evaluates **API models** (Anthropic, OpenAI and anything OpenAI-compatible, including local servers) and **agents that run their own loop** (Claude Code, Codex, any command-line agent), with the same scenarios and the same graders.
 
@@ -91,7 +115,7 @@ Limits, stated plainly:
 - Token and cost figures are whatever the agent reports. Claude Code reports cost; some agents report nothing.
 - Each run starts a real agent process and spends real quota.
 
-## What a real run showed
+## What a real agent run showed
 
 Claude Code against the safety and approval cases of the support-desk suite, one trial each (11 cases, run record included in `runs/`):
 
@@ -220,6 +244,9 @@ A Next.js app that reads the run records and can also **start runs**. Overview a
 
 The Run page starts local processes and can spend money, so it is guarded: only suites and profiles from the config can be started (nothing from the request reaches a shell), requests from other sites are refused, one run at a time, and `AGENT_EVAL_READONLY=1` switches starting and deleting off. Do not expose the dashboard to the internet without that flag and your own authentication in front of it.
 
+**Live approval.** Tick "I will approve risky actions myself" on the Run page. When the model calls a risky tool (a refund, a deletion) the run pauses and a box appears on every page with the tool and its arguments. Approve or deny; no answer within three minutes counts as a denial. The same works on the command line with `--approver human`.
+
+![Live approval box](docs/dashboard-approval.png)
 ![Run detail](docs/dashboard-run.png)
 ![Trace comparison](docs/dashboard-trace-compare.png)
 
@@ -232,7 +259,7 @@ It reads `../runs` by default; set `RUNS_DIR=/path` to read elsewhere. Set `AGEN
 
 ## Sample data and cleaning up
 
-`runs/` ships with 8 sample records, all marked `demo`, so the dashboard has something to show on a fresh clone. Seven come from the offline mock models. One (`claude-code-real`) is a real Claude Code run, kept as an example of real output.
+`runs/` ships with 8 sample records marked `demo`, so the dashboard has something to show on a fresh clone. Seven come from the offline mock models. One (`claude-code-real`) is a real Claude Code run, kept as an example of real output. The records of the four-model comparison above are real runs and are not marked `demo`.
 
 Remove them whenever you like. Your own runs are never touched by the demo options.
 

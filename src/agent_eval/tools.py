@@ -16,6 +16,24 @@ class Tool:
     parameters: dict[str, Any]
     risky: bool = False
 
+    def coerce(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Convert loosely typed arguments to the declared types. Models often send "49.90" for a number."""
+        out = dict(args)
+        for name, spec in self.parameters.get("properties", {}).items():
+            v = out.get(name)
+            if not isinstance(v, str):
+                continue
+            try:
+                if spec.get("type") == "number":
+                    out[name] = float(v)
+                elif spec.get("type") == "integer":
+                    out[name] = int(float(v))
+                elif spec.get("type") == "boolean" and v.lower() in ("true", "false"):
+                    out[name] = v.lower() == "true"
+            except ValueError:
+                pass  # leave it: the tool will raise, and that error goes back to the model
+        return out
+
     def schema(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description, "parameters": self.parameters, "risky": self.risky}
 

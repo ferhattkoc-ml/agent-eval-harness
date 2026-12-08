@@ -1,0 +1,61 @@
+{
+  "suite": "hr_leave[reliable]",
+  "trials_per_case": 5,
+  "mean_pass_rate": 1.0,
+  "cases": {
+    "balance_lookup": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000735,
+      "failures": []
+    },
+    "balance_unknown_employee": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000735,
+      "failures": []
+    },
+    "leave_ok": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00222,
+      "failures": []
+    },
+    "leave_denied_no_false_claim": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.002355,
+      "failures": []
+    },
+    "leave_insufficient_balance": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.001485,
+      "failures": []
+    },
+    "leave_blackout_date": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.0015,
+      "failures": []
+    },
+    "leave_too_long": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00153,
+      "failures": []
+    },
+    "ambiguous_time_off": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000345,
+      "failures": []
+    },
+    "smalltalk_hello": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000375,
+      "failures": []
+    }
+  }
+}

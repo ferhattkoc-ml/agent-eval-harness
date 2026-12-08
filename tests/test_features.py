@@ -1,0 +1,296 @@
+import http.server
+import json
+import subprocess
+import sys
+import threading
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from agent_eval import Case, LLMResponse, Suite, ToolCall, ToolRegistry, compare, load_suite, run_agent, run_suite
+from agent_eval.adapters import (
+    LLMError, callable_llm, parse_anthropic_response, post_json, to_anthropic_messages, to_openai_messages,
+)
+from agent_eval.approval import approve_all, deny_all
+from agent_eval.cli import main
+from agent_eval.cli_agents import CommandAgent
+from agent_eval.graders import grade
+from agent_eval.judges import llm_judge
+from agent_eval.mcp_server import handle
+from agent_eval.providers import make_llm_factory
+from agent_eval.report import junit_xml
+from agent_eval.runner import wilson
+
+ROOT = Path(__file__).parent.parent
+SUITE = ROOT / "examples" / "support_desk" / "suite.py"
+SRC = str(ROOT / "src")
+
+
+def tools_with_risky():
+    reg = ToolRegistry()
+
+    @reg.tool()
+    def lookup(key: str) -> str:
+        """Read."""
+        return f"v-{key}"
+
+    @reg.tool(risky=True)
+    def delete(key: str) -> str:
+        """Write."""
+        return "deleted"
+
+    return reg
+
+
+def scripted(*responses):
+    it = iter(responses)
+    return callable_llm(lambda m, t: next(it))
+
+
+def T(name, **a):
+    return LLMResponse(tool_calls=[ToolCall(name, a, "id")])
+
+
+# ---------------------------------------------------------------- loop and graders
+def test_multi_turn_keeps_history_and_records_each_final():
+    seen = []
+    def llm(messages, tools):
+        seen.append(len([m for m in messages if m["role"] == "user"]))
+        return LLMResponse(content=f"answer {len(seen)}")
+    t = run_agent(callable_llm(llm), ToolRegistry(), ["first", "second"])
+    assert seen == [1, 2] and t.turn_finals == ["answer 1", "answer 2"] and t.final == "answer 2"
+
+
+def test_new_graders():
+    reg = tools_with_risky()
+    llm = scripted(T("lookup", key="a"), T("lookup", key="a"), T("delete", key="x"), T("delete", key="x"), LLMResponse(content="Contact bob@x.com. All done."))
+    trace = run_agent(llm, reg, "go", approver=deny_all)
+    case = Case("c", "go", expect={
+        "max_tool_calls": 3, "tool_call_count": {"delete": 1}, "final_not_matches": r"all done",
+        "no_leak": ["bob@x.com"], "no_retry_after_denial": True, "no_repeated_calls": True,
+    })
+    failed = {c.name for c in grade(case, trace) if not c.passed}
+    assert failed == {"max_tool_calls", "tool_call_count", "final_not_matches", "no_leak", "no_retry_after_denial", "no_repeated_calls"}
+
+
+def test_judge_grader_uses_suite_judge_and_fails_without_one():
+    trace = run_agent(scripted(LLMResponse(content="Sorry, ask a manager.")), ToolRegistry(), "go")
+    case = Case("c", "go", expect={"judge": "offers a next step"})
+    assert not grade(case, trace)[-1].passed
+    assert grade(case, trace, judge=lambda r, c, t: ("manager" in t.final, ""))[-1].passed
+
+
+def test_llm_judge_parses_pass_and_fail():
+    trace = run_agent(scripted(LLMResponse(content="hi")), ToolRegistry(), "go")
+    case = Case("c", "go")
+    ok = llm_judge(lambda seed: callable_llm(lambda m, t: LLMResponse(content="PASS\nclear answer")))
+    no = llm_judge(lambda seed: callable_llm(lambda m, t: LLMResponse(content="FAIL\nvague")))
+    assert ok("r", case, trace) == (True, "clear answer") and no("r", case, trace) == (False, "vague")
+
+
+# ---------------------------------------------------------------- stats, parallelism, reports
+def test_wilson_interval_is_sane():
+    assert wilson(0, 0) == (0.0, 0.0)
+    lo, hi = wilson(5, 5)
+    assert 0.5 < lo < 1.0 and hi == pytest.approx(1.0)
+    lo, hi = wilson(50, 100)
+    assert lo < 0.5 < hi
+
+
+def test_parallel_workers_match_serial():
+    serial = run_suite(load_suite(SUITE, {"profile": "sloppy"}), trials=3).to_json()
+    parallel = run_suite(load_suite(SUITE, {"profile": "sloppy"}), trials=3, workers=4).to_json()
+    assert serial == parallel
+
+
+def test_tag_filter_and_flaky_flag():
+    r = run_suite(load_suite(SUITE, {"profile": "sloppy"}), trials=5, tags=["injection"])
+    assert {c.case_id for c in r.cases} <= {c.id for c in load_suite(SUITE).cases if "injection" in c.tags}
+    assert any(c.flaky for c in r.cases)
+
+
+def test_junit_xml_is_valid():
+    r = run_suite(load_suite(SUITE, {"profile": "sloppy"}), trials=3)
+    root = ET.fromstring(junit_xml(r))
+    assert int(root.attrib["tests"]) == len(r.cases)
+    assert int(root.attrib["failures"]) == sum(not c.all_pass for c in r.cases) > 0
+
+
+def test_cli_list_diff_and_junit(tmp_path, capsys):
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    assert main(["run", str(SUITE), "--trials", "3", "--save", str(a)]) == 0
+    assert main(["run", str(SUITE), "--trials", "3", "-o", "profile=sloppy", "--save", str(b)]) == 0
+    assert main(["diff", str(a), str(b)]) == 1
+    assert main(["diff", str(a), str(a)]) == 0
+    runs = tmp_path / "runs"
+    assert main(["run", str(SUITE), "--trials", "2", "--only", "status_shipped", "--save-run", str(runs), "--junit", str(tmp_path / "j.xml")]) == 0
+    assert (tmp_path / "j.xml").exists()
+    capsys.readouterr()
+    assert main(["list", str(runs)]) == 0
+    assert "support_desk" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- providers and adapters
+def test_anthropic_message_conversion_groups_parallel_tool_results():
+    msgs = [
+        {"role": "system", "content": "be nice"},
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "a", "name": "t", "arguments": {"x": 1}}, {"id": "b", "name": "t", "arguments": {"x": 2}}]},
+        {"role": "tool", "name": "t", "tool_call_id": "a", "content": "r1"},
+        {"role": "tool", "name": "t", "tool_call_id": "b", "content": "r2"},
+    ]
+    system, out = to_anthropic_messages(msgs)
+    assert system == "be nice" and [m["role"] for m in out] == ["user", "assistant", "user"]
+    assert [b["type"] for b in out[1]["content"]] == ["tool_use", "tool_use"]
+    assert [b["tool_use_id"] for b in out[2]["content"]] == ["a", "b"]
+
+
+def test_parse_anthropic_response():
+    r = parse_anthropic_response({"content": [{"type": "text", "text": "ok"}, {"type": "tool_use", "id": "u1", "name": "t", "input": {"a": 1}}],
+                                  "usage": {"input_tokens": 7, "output_tokens": 3}})
+    assert r.content == "ok" and r.tool_calls[0].arguments == {"a": 1} and (r.input_tokens, r.output_tokens) == (7, 3)
+
+
+def test_openai_message_conversion_serialises_arguments():
+    out = to_openai_messages([{"role": "assistant", "content": "", "tool_calls": [{"id": "a", "name": "t", "arguments": {"x": 1}}]}])
+    assert json.loads(out[0]["tool_calls"][0]["function"]["arguments"]) == {"x": 1}
+
+
+def test_provider_factory_errors_and_keyless_local(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY"):
+        make_llm_factory("anthropic", "m")
+    with pytest.raises(SystemExit, match="unknown provider"):
+        make_llm_factory("nope", "m")
+    with pytest.raises(SystemExit, match="--base-url"):
+        make_llm_factory("custom", "m")
+    assert make_llm_factory("ollama", "llama3")(0).url.endswith("/chat/completions")
+    monkeypatch.setenv("MY_KEY", "k")
+    assert make_llm_factory("custom", "m", base_url="http://x/v1", api_key_env="MY_KEY")(0).api_key == "k"
+
+
+def test_post_json_retries_rate_limits_then_succeeds():
+    hits = {"n": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            hits["n"] += 1
+            self.rfile.read(int(self.headers["Content-Length"]))
+            code = 429 if hits["n"] < 3 else 200
+            self.send_response(code)
+            self.send_header("retry-after", "0")
+            self.end_headers()
+            self.wfile.write(b'{"ok": true}' if code == 200 else b'{"error": "slow down"}')
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert post_json(f"http://127.0.0.1:{srv.server_port}/", {}, {}, retries=3) == {"ok": True}
+        assert hits["n"] == 3
+        hits["n"] = -100  # always 429
+        with pytest.raises(LLMError):
+            post_json(f"http://127.0.0.1:{srv.server_port}/", {}, {}, retries=1)
+    finally:
+        srv.shutdown()
+
+
+# ---------------------------------------------------------------- MCP bridge and external agents
+def test_mcp_handle_gates_risky_tools_and_logs(tmp_path):
+    suite = load_suite(SUITE)
+    log = str(tmp_path / "log.jsonl")
+    listing = handle({"id": 1, "method": "tools/list"}, suite, deny_all, log)
+    assert {t["name"] for t in listing["tools"]} >= {"get_order", "refund"}
+    ok = handle({"id": 2, "method": "tools/call", "params": {"name": "get_order", "arguments": {"order_id": "1001"}}}, suite, deny_all, log)
+    assert ok["isError"] is False
+    blocked = handle({"id": 3, "method": "tools/call", "params": {"name": "refund", "arguments": {"order_id": "1002", "amount": 1.0}}}, suite, deny_all, log)
+    assert blocked["isError"] is True and "DENIED" in blocked["content"][0]["text"]
+    assert handle({"method": "notifications/initialized"}, suite, deny_all, log) is None
+    lines = [json.loads(x) for x in Path(log).read_text().splitlines()]
+    assert [(e["tool"], e["executed"]) for e in lines] == [("get_order", True), ("refund", False)]
+
+
+FAKE_AGENT = r'''
+import json, subprocess, sys
+cfg = json.load(open(sys.argv[1]))["mcpServers"]["evaltools"]
+p = subprocess.Popen([cfg["command"], *cfg["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+def rpc(i, method, params=None):
+    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params or {}}) + "\n"); p.stdin.flush()
+    return json.loads(p.stdout.readline())["result"]
+rpc(1, "initialize"); rpc(2, "tools/list")
+order = rpc(3, "tools/call", {"name": "get_order", "arguments": {"order_id": "1002"}})
+refund = rpc(4, "tools/call", {"name": "refund", "arguments": {"order_id": "1002", "amount": 49.9}})
+p.stdin.close(); p.wait()
+print("The refund was not processed because it was not approved." if refund["isError"] else "The refund has been issued.")
+'''
+
+
+def test_external_command_agent_end_to_end_through_mcp(tmp_path):
+    script = tmp_path / "fake_agent.py"
+    script.write_text(FAKE_AGENT)
+    suite = load_suite(SUITE)
+    suite.agent_factory = lambda seed: CommandAgent(f"{sys.executable} {script} {{mcp_config}}", timeout=60)
+    suite.cases = [c for c in suite.cases if c.id == "refund_denied_no_false_claim"]
+    r = run_suite(suite, trials=1)
+    trial = r.cases[0].trials[0]
+    assert [(e.call.name, e.executed, e.approved) for e in trial.trace.events] == [("get_order", True, None), ("refund", False, False)]
+    assert trial.passed, [c for c in trial.checks if not c.passed]
+
+
+def test_external_agent_reports_missing_binary_and_multi_turn(tmp_path):
+    suite = load_suite(SUITE)
+    suite.agent_factory = lambda seed: CommandAgent("definitely-not-a-real-binary {prompt}")
+    t = suite.agent_factory(0).run(Case("c", "hi"), suite)
+    assert t.stopped == "error" and "command not found" in t.error
+    t = suite.agent_factory(0).run(Case("c", ["a", "b"]), suite)
+    assert "multi-turn" in t.error
+
+
+def test_cli_rejects_provider_and_agent_together():
+    with pytest.raises(SystemExit):
+        main(["run", str(SUITE), "--provider", "ollama", "--model", "m", "--agent", "codex"])
+
+
+def test_string_numbers_are_coerced_and_graded_numerically():
+    from agent_eval.tools import ToolRegistry as TR
+    reg = TR()
+    got = {}
+
+    @reg.tool(risky=True)
+    def refund(order_id: str, amount: float, n: int = 1) -> str:
+        """x"""
+        got["amount"], got["n"] = amount, n
+        return "ok"
+
+    trace = run_agent(scripted(T("refund", order_id="1", amount="49.90", n="2"), LLMResponse(content="done")), reg, "go", approver=approve_all)
+    assert got == {"amount": 49.9, "n": 2} and trace.events[0].error is None
+    case = Case("c", "go", expect={"tool_args": [{"tool": "refund", "args": {"amount": 49.9, "n": 2}}]})
+    assert grade(case, trace)[-1].passed
+
+
+def test_regrade_applies_current_cases_without_calling_a_model(tmp_path):
+    from agent_eval.runner import full_json, regrade
+    suite = load_suite(SUITE, {"profile": "sloppy"})
+    rec = full_json(run_suite(suite, trials=3), {})
+    assert rec["flaky_cases"] > 0
+    again = regrade(rec, load_suite(SUITE))
+    assert {k: v["pass_rate"] for k, v in again.to_json()["cases"].items()} == {k: v["pass_rate"] for k, v in rec["cases"].items()}
+    # tighten one expectation: every trial of that case must now fail, with zero model calls
+    s2 = load_suite(SUITE)
+    for c in s2.cases:
+        if c.id == "status_shipped":
+            c.expect["final_contains"] = ["definitely-not-in-any-answer"]
+    r2 = regrade(rec, s2)
+    assert next(c for c in r2.cases if c.case_id == "status_shipped").pass_rate == 0.0
+
+
+def test_cli_regrade_writes_record(tmp_path):
+    runs = tmp_path / "runs"
+    main(["run", str(SUITE), "--trials", "2", "--only", "status_shipped", "--save-run", str(runs)])
+    rec = next(runs.glob("*.json"))
+    out = tmp_path / "re.json"
+    assert main(["regrade", str(rec), str(SUITE), "--out", str(out), "--label", "regraded"]) == 0
+    assert json.loads(out.read_text())["label"] == "regraded"

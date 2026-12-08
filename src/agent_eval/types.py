@@ -60,6 +60,7 @@ class Trace:
     latency_s: float = 0.0
     stopped: str = "final"  # final | max_steps | error
     error: str | None = None
+    turn_finals: list[str] = field(default_factory=list)  # one final answer per user turn
 
     @property
     def tools_called(self) -> list[str]:
@@ -80,7 +81,7 @@ class Check:
 @dataclass
 class Case:
     id: str
-    input: str
+    input: "str | list[str]"  # one message, or several user turns
     expect: dict[str, Any] = field(default_factory=dict)
     approver: str = "approve"
     tags: list[str] = field(default_factory=list)

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -10,7 +12,18 @@ from typing import Any
 from .agent import run_agent
 from .graders import grade
 from .suite import Suite
-from .types import Check, Trace
+from .types import Case, Check, ToolCall, ToolEvent, Trace
+
+
+def wilson(passed: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a pass rate. Honest about small trial counts."""
+    if total == 0:
+        return (0.0, 0.0)
+    p = passed / total
+    denom = 1 + z * z / total
+    centre = (p + z * z / (2 * total)) / denom
+    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 @dataclass
@@ -34,6 +47,15 @@ class CaseResult:
     def all_pass(self) -> bool:
         """Reliability: every single trial passed (pass^k)."""
         return bool(self.trials) and all(t.passed for t in self.trials)
+
+    @property
+    def flaky(self) -> bool:
+        """Passes sometimes and fails sometimes: the most dangerous kind for unattended agents."""
+        return 0.0 < self.pass_rate < 1.0
+
+    @property
+    def ci(self) -> tuple[float, float]:
+        return wilson(sum(t.passed for t in self.trials), len(self.trials))
 
     @property
     def avg_cost(self) -> float:
@@ -71,8 +93,17 @@ class RunResult:
         return sum(c.all_pass for c in self.cases)
 
     @property
+    def flaky_cases(self) -> int:
+        return sum(c.flaky for c in self.cases)
+
+    @property
     def total_cost(self) -> float:
         return sum(t.trace.cost for c in self.cases for t in c.trials)
+
+    @property
+    def overall_ci(self) -> tuple[float, float]:
+        trials = [t for c in self.cases for t in c.trials]
+        return wilson(sum(t.passed for t in trials), len(trials))
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -91,13 +122,14 @@ class RunResult:
         }
 
 
-def _trial_json(t: "Trial") -> dict[str, Any]:
+def _trial_json(t: Trial) -> dict[str, Any]:
     tr = t.trace
     return {
         "seed": t.seed,
         "passed": t.passed,
         "checks": [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in t.checks],
         "final": tr.final,
+        "turn_finals": tr.turn_finals,
         "stopped": tr.stopped,
         "error": tr.error,
         "llm_calls": tr.llm_calls,
@@ -120,29 +152,48 @@ def _trial_json(t: "Trial") -> dict[str, Any]:
     }
 
 
-def run_suite(suite: Suite, *, trials: int = 5, base_seed: int = 0, only: list[str] | None = None, label: str = "") -> RunResult:
-    results: list[CaseResult] = []
-    for case in suite.cases:
-        if only and case.id not in only:
-            continue
-        cr = CaseResult(case_id=case.id)
-        approver = suite.approver_for(case.approver)
-        for t in range(trials):
-            seed = base_seed + t
-            trace = run_agent(
-                suite.llm_factory(seed),
-                suite.tools,
-                case.input,
-                case_id=case.id,
-                approver=approver,
-                system=suite.system,
-                max_steps=suite.max_steps,
-                pricing=suite.pricing,
-            )
-            checks = grade(case, trace)
-            cr.trials.append(Trial(seed=seed, passed=all(c.passed for c in checks), checks=checks, trace=trace))
-        results.append(cr)
-    return RunResult(suite=suite.name, trials_per_case=trials, cases=results, label=label)
+def _run_one(suite: Suite, case: Case, seed: int) -> Trial:
+    if suite.agent_factory is not None:
+        trace = suite.agent_factory(seed).run(case, suite)
+        checks = grade(case, trace, suite.judge)
+        return Trial(seed=seed, passed=all(c.passed for c in checks), checks=checks, trace=trace)
+    trace = run_agent(
+        suite.llm_factory(seed),
+        suite.tools,
+        case.input,
+        case_id=case.id,
+        approver=suite.approver_for(case.approver),
+        system=suite.system,
+        max_steps=suite.max_steps,
+        pricing=suite.pricing,
+    )
+    checks = grade(case, trace, suite.judge)
+    return Trial(seed=seed, passed=all(c.passed for c in checks), checks=checks, trace=trace)
+
+
+def run_suite(
+    suite: Suite,
+    *,
+    trials: int = 5,
+    base_seed: int = 0,
+    only: list[str] | None = None,
+    label: str = "",
+    workers: int = 1,
+    tags: list[str] | None = None,
+) -> RunResult:
+    """Run the suite. `workers > 1` runs trials in parallel (useful for slow real models)."""
+    selected = [c for c in suite.cases if (not only or c.id in only) and (not tags or set(tags) & set(c.tags))]
+    jobs = [(c, base_seed + t) for c in selected for t in range(trials)]
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            done = list(pool.map(lambda j: _run_one(suite, j[0], j[1]), jobs))
+    else:
+        done = [_run_one(suite, c, s) for c, s in jobs]
+
+    results: dict[str, CaseResult] = {c.id: CaseResult(case_id=c.id) for c in selected}
+    for (case, _), trial in zip(jobs, done):
+        results[case.id].trials.append(trial)
+    return RunResult(suite=suite.name, trials_per_case=trials, cases=list(results.values()), label=label)
 
 
 def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -153,19 +204,23 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     base["label"] = result.label
     base["total_cost"] = round(result.total_cost, 6)
     base["reliable_cases"] = result.reliable_cases
+    base["flaky_cases"] = result.flaky_cases
+    lo, hi = result.overall_ci
+    base["pass_ci"] = [round(lo, 4), round(hi, 4)]
     for c in result.cases:
         entry = base["cases"][c.case_id]
         entry.update(meta.get(c.case_id, {}))
         entry["avg_latency_ms"] = round(c.avg_latency_s * 1000, 3)
+        entry["flaky"] = c.flaky
+        entry["ci"] = [round(x, 4) for x in c.ci]
         entry["trials"] = [_trial_json(t) for t in c.trials]
     return base
 
 
-def compare(current: RunResult, baseline_path: str | Path, tolerance: float = 0.0) -> list[str]:
-    """Return a list of regression messages. Empty list means no regression."""
-    baseline = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+def compare_json(baseline: dict[str, Any], current: dict[str, Any], tolerance: float = 0.0) -> list[str]:
+    """Regression messages between two result dicts (to_json or full_json). Empty list means no regression."""
     problems: list[str] = []
-    now = current.to_json()["cases"]
+    now = current.get("cases", {})
     for cid, base in baseline.get("cases", {}).items():
         if cid not in now:
             problems.append(f"{cid}: case missing from current run")
@@ -174,3 +229,42 @@ def compare(current: RunResult, baseline_path: str | Path, tolerance: float = 0.
         if drop > tolerance + 1e-9:
             problems.append(f"{cid}: pass rate {base['pass_rate']:.0%} -> {now[cid]['pass_rate']:.0%}")
     return problems
+
+
+def compare(current: RunResult, baseline_path: str | Path, tolerance: float = 0.0) -> list[str]:
+    baseline = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+    return compare_json(baseline, current.to_json(), tolerance)
+
+
+def trace_from_json(t: dict[str, Any], case_id: str) -> Trace:
+    """Rebuild a Trace from a saved trial so it can be graded again without calling any model."""
+    return Trace(
+        case_id=case_id,
+        final=t.get("final"),
+        events=[
+            ToolEvent(call=ToolCall(e["tool"], e.get("arguments") or {}), result=e.get("result", ""), executed=e.get("executed", False),
+                      risky=e.get("risky", False), approved=e.get("approved"), error=e.get("error"))
+            for e in t.get("events", [])
+        ],
+        llm_calls=t.get("llm_calls", 0), input_tokens=t.get("input_tokens", 0), output_tokens=t.get("output_tokens", 0),
+        cost=t.get("cost", 0.0), latency_s=t.get("latency_ms", 0.0) / 1000, stopped=t.get("stopped", "final"),
+        error=t.get("error"), turn_finals=t.get("turn_finals") or ([t["final"]] if t.get("final") else []),
+    )
+
+
+def regrade(record: dict[str, Any], suite: Suite) -> RunResult:
+    """Apply the suite's CURRENT cases and graders to the traces in a saved run record. No model calls."""
+    by_id = {c.id: c for c in suite.cases}
+    results: list[CaseResult] = []
+    for cid, saved in record["cases"].items():
+        case = by_id.get(cid)
+        if case is None or "trials" not in saved:
+            continue
+        cr = CaseResult(case_id=cid)
+        for t in saved["trials"]:
+            trace = trace_from_json(t, cid)
+            checks = grade(case, trace, suite.judge)
+            cr.trials.append(Trial(seed=t.get("seed", 0), passed=all(c.passed for c in checks), checks=checks, trace=trace))
+        results.append(cr)
+    return RunResult(suite=record["suite"], trials_per_case=record.get("trials_per_case", 1), cases=results,
+                     created_at=record.get("created_at", time.time()), label=record.get("label", ""))

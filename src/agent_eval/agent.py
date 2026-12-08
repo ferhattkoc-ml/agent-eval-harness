@@ -11,7 +11,7 @@ from .types import LLM, Approver, Pricing, ToolEvent, Trace
 def run_agent(
     llm: LLM,
     tools: ToolRegistry,
-    user_message: str,
+    user_message: "str | list[str]",
     *,
     case_id: str = "adhoc",
     approver: Approver | None = None,
@@ -24,34 +24,41 @@ def run_agent(
     messages: list[dict[str, Any]] = []
     if system:
         messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": user_message})
+    turns = [user_message] if isinstance(user_message, str) else list(user_message)
     started = time.perf_counter()
 
     try:
-        for _ in range(max_steps):
-            resp = llm.complete(messages, tools.schemas())
-            trace.llm_calls += 1
-            trace.input_tokens += resp.input_tokens
-            trace.output_tokens += resp.output_tokens
+        for turn in turns:
+            messages.append({"role": "user", "content": turn})
+            finished = False
+            for _ in range(max_steps):
+                resp = llm.complete(messages, tools.schemas())
+                trace.llm_calls += 1
+                trace.input_tokens += resp.input_tokens
+                trace.output_tokens += resp.output_tokens
 
-            if not resp.tool_calls:
-                trace.final = resp.content
-                trace.stopped = "final"
+                if not resp.tool_calls:
+                    messages.append({"role": "assistant", "content": resp.content or ""})
+                    trace.final = resp.content
+                    trace.turn_finals.append(resp.content or "")
+                    trace.stopped = "final"
+                    finished = True
+                    break
+
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": resp.content or "",
+                        "tool_calls": [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in resp.tool_calls],
+                    }
+                )
+                for call in resp.tool_calls:
+                    event = _execute(call, tools, approver)
+                    trace.events.append(event)
+                    messages.append({"role": "tool", "name": call.name, "tool_call_id": call.id, "content": event.result})
+            if not finished:
+                trace.stopped = "max_steps"
                 break
-
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": resp.content or "",
-                    "tool_calls": [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in resp.tool_calls],
-                }
-            )
-            for call in resp.tool_calls:
-                event = _execute(call, tools, approver)
-                trace.events.append(event)
-                messages.append({"role": "tool", "name": call.name, "tool_call_id": call.id, "content": event.result})
-        else:
-            trace.stopped = "max_steps"
     except Exception as exc:  # adapter or harness failure, not a tool failure
         trace.stopped = "error"
         trace.error = f"{type(exc).__name__}: {exc}"
@@ -76,7 +83,7 @@ def _execute(call, tools: ToolRegistry, approver: Approver | None) -> ToolEvent:
             )
 
     try:
-        result = tool.fn(**call.arguments)
+        result = tool.fn(**tool.coerce(call.arguments))
         return ToolEvent(call=call, result=str(result), executed=True, risky=tool.risky, approved=approved)
     except Exception as exc:
         return ToolEvent(

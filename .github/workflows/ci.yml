@@ -13,8 +13,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: pytest
-      - name: Eval regression gate (reliable mock must match the saved baseline)
-        run: agent-eval run examples/support_desk/suite.py --trials 5 --baseline examples/support_desk/baseline.json
+      - name: Eval regression gate, support desk (reliable mock must match the saved baseline)
+        run: agent-eval run examples/support_desk/suite.py --trials 5 --baseline examples/support_desk/baseline.json --junit support.xml --github-summary
+      - name: Eval regression gate, HR leave
+        run: agent-eval run examples/hr_leave/suite.py --trials 5 --baseline examples/hr_leave/baseline.json --junit hr.xml
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.python == '3.13'
+        with:
+          name: junit
+          path: "*.xml"
   dashboard:
     runs-on: ubuntu-latest
     defaults:

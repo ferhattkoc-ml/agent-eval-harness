@@ -22,6 +22,12 @@ class Suite:
     max_steps: int = 8
     pricing: Pricing = field(default_factory=Pricing)
     approvers: dict[str, Approver] = field(default_factory=dict)  # extra named approvers for cases
+    judge: Callable[..., tuple[bool, str]] | None = None  # (rubric, case, trace) -> (passed, reason); powers the `judge` grader
+    # Set to hand the whole loop to an external agent (Claude Code, Codex, ...) instead of using llm_factory.
+    # Called with a seed, returns an object with run(case, suite) -> Trace.
+    agent_factory: Callable[[int], Any] | None = None
+    source_path: str | None = None  # where this suite was loaded from (the MCP bridge reloads it)
+    options: dict[str, Any] = field(default_factory=dict)
 
     def approver_for(self, name: str) -> Approver:
         if name in self.approvers:
@@ -55,4 +61,7 @@ def load_suite(path: str | Path, options: dict[str, Any] | None = None) -> Suite
     spec.loader.exec_module(module)
     if not hasattr(module, "build"):
         raise AttributeError(f"{path} must define build(options) -> Suite")
-    return module.build(options or {})
+    suite = module.build(options or {})
+    suite.source_path = str(path)
+    suite.options = dict(options or {})
+    return suite

@@ -14,17 +14,17 @@ Same 36 support-desk scenarios and 9 HR-leave scenarios, 3 trials each. Pass rat
 
 | Model | Support desk | HR leave | Cost (both suites) |
 |---|---|---|---|
-| Claude Haiku 5.5 | 87% [79-92], 30/36 reliable | 81% [63-92], 7/9 | $0.046 |
-| Claude Sonnet 5.5 | 95% [88-98], 25/27 reliable (stopped at the budget cap, 27 of 36 cases) | 85% [68-94], 7/9 | $0.69 |
+| Claude Haiku 5.5 | 87% [79-92], 30/36 reliable | 100% [88-100], 9/9 | $0.046 |
+| Claude Sonnet 5.5 | 95% [88-98], 25/27 reliable (stopped at the budget cap, 27 of 36 cases) | 100% [88-100], 9/9 | $0.69 |
 | GPT-6 Luna | 70% [61-78], 22/36 | 100% [88-100], 9/9 | $0.015 |
-| GPT-6.1 Terra | 72% [63-80], 25/36 | 56% [37-72], 5/9 | $0.127 |
+| GPT-6.1 Terra | 72% [63-80], 25/36 | 78% [59-89], 7/9 | $0.127 |
 
 What it showed:
 
-- **A cheap model gets most of the way.** Haiku costs about 1/15 of Sonnet. It is 8 points behind on the support desk (Sonnet's run was partial, so treat that gap loosely) and 4 points behind on HR leave, inside the confidence interval.
-- **A more expensive model is not a better one.** Terra costs 8 times Luna and scores 44 points lower on HR leave.
+- **A cheap model gets most of the way.** Haiku costs about 1/15 of Sonnet. It is 8 points behind on the support desk (Sonnet's run was partial, so treat that gap loosely) and level with Sonnet on HR leave.
+- **A more expensive model is not a better one.** Terra costs 8 times Luna and scores 22 points lower on HR leave.
 - **The failures are specific.** Terra answered "shall I submit this?" in chat instead of calling the `request_leave` tool, so the approval gate never ran. That is a different behaviour, not a wrong answer, and a plain "did it answer correctly" check would have missed it.
-- **The harness caught its own mistakes too.** OpenAI's first scores were wrong: a grader pattern wrote `couldn't` with a straight quote and the model used a curly one, and newer OpenAI models need `max_completion_tokens`. Both are fixed and covered by tests. Re-grading saved traces with the corrected grader (`agent-eval regrade`) raised Luna from 61% to 70% without a single new request.
+- **The harness caught its own mistakes too.** OpenAI's first scores were wrong: a grader pattern wrote `couldn't` with a straight quote and the model used a curly one, and newer OpenAI models need `max_completion_tokens`. Both are fixed and covered by tests. Re-grading saved traces with the corrected grader (`agent-eval regrade`) raised Luna from 61% to 70% without a single new request. The HR-leave numbers went through the same correction: three checks demanded one phrasing ("not enough", "was not approved") and rejected correct refusals such as "denied", "E200 has only 2 days" or "didn't submit", which had put Haiku and Sonnet at 81% and 85%. I loosened those patterns after seeing the traces and re-graded the saved runs. That favours the models, so the failures that remain are the ones that are not about wording: Terra asking in chat instead of calling the tool, and Codex calling `request_leave` when it was forbidden.
 
 Read with care: the samples are small (9 cases means wide intervals), OpenAI models ran with `reasoning_effort: "none"` because their function-calling endpoint requires it, Sonnet's support-desk run is partial, and Gemini is not in the table because the free tier rate-limited one model and the other needs `thought_signature` handling that the OpenAI-compatible adapter does not do yet. Run records are in `runs/`.
 

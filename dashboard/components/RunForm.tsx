@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "./ui";
 import type { Dict } from "@/lib/i18n";
 import type { Limits, ProfileView } from "@/lib/config";
+import { AGENT_DEFAULT, defaultPick, fixable, OTHER, resolvePick, siblingsOf, type Pick } from "@/lib/pick";
 
 export type RunFormText = {
   suite: string; model: string; trials: string; workers: string; budget: string; budgetHint: string; noLimit: string; noLimitWarn: string;
@@ -21,11 +22,6 @@ type Props = {
   extra: Dict["runPage"]["form"]; limits: Limits; monthSpent: number;
 };
 
-const OTHER = "__other";
-const AGENT_DEFAULT = "__agent_default";
-const MODEL_NAME = /^[\w.:/@+-]{1,100}$/;
-const NEEDS_NAME = "model name is not set";
-type Pick = { sel: string; model: string; pin: string; pout: string };
 const usd = (n: number) => (n >= 1 ? n.toFixed(2) : String(Number(n.toFixed(4))));
 
 export default function RunForm({ suites, profiles, text, readOnly, extra, limits, monthSpent }: Props) {
@@ -56,36 +52,12 @@ export default function RunForm({ suites, profiles, text, readOnly, extra, limit
   const capApplies = budgetNum !== null || totalNum !== null || anyCeiling;
   const monthLeft = limits.monthly_max === null ? null : Math.max(0, limits.monthly_max - monthSpent);
   const uncappable = chosen.some((p) => p.kind === "agent" && p.agent !== "claude-code"); // reports no cost: no dollar limit can hold
-  const fixable = (p: ProfileView) => p.problem === NEEDS_NAME;
   const usable = (p: ProfileView) => !p.problem || fixable(p);
 
-  const pickOf = (p: ProfileView): Pick => picks[p.id] ?? { sel: fixable(p) ? OTHER : "", model: "", pin: "", pout: "" };
+  const pickOf = (p: ProfileView): Pick => picks[p.id] ?? defaultPick(p);
   const setPick = (p: ProfileView, patch: Partial<Pick>) => setPicks((cur) => ({ ...cur, [p.id]: { ...pickOf(p), ...patch } }));
-  /** Other models of the same provider that the config already knows the price of. */
-  const siblings = (p: ProfileView) =>
-    p.kind !== "api" ? [] : profiles.filter((x) => x.kind === "api" && x.provider === p.provider && x.model && x.model !== "SET_ME" && x.priced);
-
-  /** What this profile will really run: the model and its prices (USD per 1,000 tokens), or why it cannot run yet. */
-  const resolve = (p: ProfileView): { model: string; pin: number | null; pout: number | null; override: { model?: string; price_in?: number; price_out?: number } | null; ok: boolean } => {
-    const k = pickOf(p);
-    const num = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) / 1000 : null);
-    if (p.kind === "mock") return { model: "", pin: null, pout: null, override: null, ok: true };
-    if (p.kind === "agent") {
-      if (k.sel === AGENT_DEFAULT) return { model: "", pin: null, pout: null, override: { model: "" }, ok: true };
-      if (k.sel === OTHER) return { model: k.model.trim(), pin: null, pout: null, override: { model: k.model.trim() }, ok: MODEL_NAME.test(k.model.trim()) };
-      if (k.sel) return { model: k.sel, pin: null, pout: null, override: { model: k.sel }, ok: true };
-      return { model: p.model && p.model !== p.agent ? p.model : "", pin: null, pout: null, override: null, ok: true };
-    }
-    if (k.sel === OTHER) {
-      const pin = num(k.pin), pout = num(k.pout);
-      const name = k.model.trim();
-      const priced = pin !== null && pout !== null;
-      return { model: name, pin, pout, override: { model: name, ...(priced ? { price_in: pin, price_out: pout } : {}) }, ok: MODEL_NAME.test(name) && (priced || !capApplies) };
-    }
-    const sib = k.sel ? siblings(p).find((x) => x.model === k.sel) : null;
-    if (sib) return { model: sib.model as string, pin: sib.price_in, pout: sib.price_out, override: { model: sib.model as string, price_in: sib.price_in as number, price_out: sib.price_out as number }, ok: true };
-    return { model: p.model ?? "", pin: p.price_in, pout: p.price_out, override: null, ok: !fixable(p) };
-  };
+  const siblings = (p: ProfileView) => siblingsOf(p, profiles);
+  const resolve = (p: ProfileView) => resolvePick(p, pickOf(p), profiles, capApplies);
   const resolved = chosen.map((p) => ({ p, r: resolve(p) }));
   const modelsOk = resolved.every(({ r }) => r.ok);
   const canStart = !readOnly && chosen.length > 0 && chosen.every(usable) && modelsOk && !!suite && budgetOk && totalOk && (!needsBudget || capApplies || noLimit) && (!uncappable || (noLimit && budgetNum === null)) && monthLeft !== 0 && !busy;

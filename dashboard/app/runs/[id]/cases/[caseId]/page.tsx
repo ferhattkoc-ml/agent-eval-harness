@@ -8,7 +8,8 @@ import { checkDetail, checkName } from "@/lib/checks";
 import { ms, pct } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { getRun, listRuns } from "@/lib/runs";
-import { groupOf, inputText, percentCI } from "@/lib/stats";
+import type { Run } from "@/lib/types";
+import { groupOf, inputText, percentCI, variantOf } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,10 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
   const c = run?.cases[cid];
   if (!run || !c) notFound();
 
-  // pass rate of this case across all earlier and later runs of the same suite
+  // pass rate of this case across the runs of the same suite by the SAME model: mixing models on one line would mean nothing
+  const same = (r: Run) => (variantOf(r) || r.label) === (variantOf(run) || run.label);
   const history = (await listRuns())
-    .filter((r) => groupOf(r) === groupOf(run) && r.cases[cid])
+    .filter((r) => groupOf(r) === groupOf(run) && same(r) && r.cases[cid])
     .map((r, i) => ({
       name: `#${i + 1}`,
       label: `${r.label || r.suite}${r.id === run.id ? " ●" : ""}`,

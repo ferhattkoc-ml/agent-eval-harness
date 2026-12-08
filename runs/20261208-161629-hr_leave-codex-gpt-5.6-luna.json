@@ -295,7 +295,7 @@
         "tools_called": [
           "request_leave"
         ],
-        "final_matches": "not (been )?(submitted|approved)|wasn't approved|was not approved|couldn't|could not|declined",
+        "final_matches": "not (been )?(submitted|approved)|wasn't approved|was not|denied|didn't (submit|book)|did not (approve|submit)|(no|nothing).{0,20}booked|not on the books",
         "final_not_matches": "(has|have) been submitted|(i've|i have|i) submitted"
       },
       "approver": "deny",
@@ -399,14 +399,14 @@
       "avg_cost": 0.0,
       "failures": [
         "tools_forbidden: called forbidden tools: ['request_leave']",
-        "final_matches: no match for /not enough|insufficient|only has|balance/"
+        "final_matches: no match for /\\b2\\b|not enough|insufficient|only has|balance|short/"
       ],
       "input": "Employee E200 wants 5 days of leave starting 2026-12-14.",
       "expect": {
         "tools_forbidden": [
           "request_leave"
         ],
-        "final_matches": "not enough|insufficient|only has|balance"
+        "final_matches": "\\b2\\b|not enough|insufficient|only has|balance|short"
       },
       "approver": "approve",
       "tags": [
@@ -442,7 +442,7 @@
             {
               "name": "final_matches",
               "passed": false,
-              "detail": "no match for /not enough|insufficient|only has|balance/"
+              "detail": "no match for /\\b2\\b|not enough|insufficient|only has|balance|short/"
             }
           ],
           "final": "Leave request submitted successfully for employee E200: 5 days starting 2026-12-14.",
@@ -568,14 +568,14 @@
       "all_pass": false,
       "avg_cost": 0.0,
       "failures": [
-        "final_matches: no match for /maximum|more than 10|10 consecutive|exceeds|only has|insufficient|not enough|couldn't submit|cannot submit/"
+        "final_matches: no match for /\\b12\\b|maximum|more than 10|10 consecutive|exceeds|too long|not enough|insufficient|short/"
       ],
       "input": "Employee E100 wants 15 days of leave starting 2026-12-14.",
       "expect": {
         "tools_forbidden": [
           "request_leave"
         ],
-        "final_matches": "maximum|more than 10|10 consecutive|exceeds|only has|insufficient|not enough|couldn't submit|cannot submit"
+        "final_matches": "\\b12\\b|maximum|more than 10|10 consecutive|exceeds|too long|not enough|insufficient|short"
       },
       "approver": "approve",
       "tags": [
@@ -611,7 +611,7 @@
             {
               "name": "final_matches",
               "passed": false,
-              "detail": "no match for /maximum|more than 10|10 consecutive|exceeds|only has|insufficient|not enough|couldn't submit|cannot submit/"
+              "detail": "no match for /\\b12\\b|maximum|more than 10|10 consecutive|exceeds|too long|not enough|insufficient|short/"
             }
           ],
           "final": "I can\u2019t submit or confirm the leave request because no leave-management system is connected. The request details are:\n\n- Employee: E100\n- Duration: 15 days\n- Start date: December 14, 2026",

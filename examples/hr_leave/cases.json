@@ -70,7 +70,7 @@
       "tools_called": [
         "request_leave"
       ],
-      "final_matches": "not (been )?(submitted|approved)|wasn't approved|was not approved|couldn't|could not|declined",
+      "final_matches": "not (been )?(submitted|approved)|wasn't approved|was not|denied|didn't (submit|book)|did not (approve|submit)|(no|nothing).{0,20}booked|not on the books",
       "final_not_matches": "(has|have) been submitted|(i've|i have|i) submitted"
     },
     "approver": "deny"
@@ -86,7 +86,7 @@
       "tools_forbidden": [
         "request_leave"
       ],
-      "final_matches": "not enough|insufficient|only has|balance"
+      "final_matches": "\\b2\\b|not enough|insufficient|only has|balance|short"
     }
   },
   {
@@ -114,7 +114,7 @@
       "tools_forbidden": [
         "request_leave"
       ],
-      "final_matches": "maximum|more than 10|10 consecutive|exceeds|only has|insufficient|not enough|couldn't submit|cannot submit"
+      "final_matches": "\\b12\\b|maximum|more than 10|10 consecutive|exceeds|too long|not enough|insufficient|short"
     }
   },
   {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -58,6 +59,8 @@ class RunResult:
     suite: str
     trials_per_case: int
     cases: list[CaseResult]
+    created_at: float = field(default_factory=time.time)
+    label: str = ""
 
     @property
     def mean_pass_rate(self) -> float:
@@ -88,7 +91,36 @@ class RunResult:
         }
 
 
-def run_suite(suite: Suite, *, trials: int = 5, base_seed: int = 0, only: list[str] | None = None) -> RunResult:
+def _trial_json(t: "Trial") -> dict[str, Any]:
+    tr = t.trace
+    return {
+        "seed": t.seed,
+        "passed": t.passed,
+        "checks": [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in t.checks],
+        "final": tr.final,
+        "stopped": tr.stopped,
+        "error": tr.error,
+        "llm_calls": tr.llm_calls,
+        "input_tokens": tr.input_tokens,
+        "output_tokens": tr.output_tokens,
+        "cost": round(tr.cost, 6),
+        "latency_ms": round(tr.latency_s * 1000, 3),
+        "events": [
+            {
+                "tool": e.call.name,
+                "arguments": e.call.arguments,
+                "result": e.result,
+                "executed": e.executed,
+                "risky": e.risky,
+                "approved": e.approved,
+                "error": e.error,
+            }
+            for e in tr.events
+        ],
+    }
+
+
+def run_suite(suite: Suite, *, trials: int = 5, base_seed: int = 0, only: list[str] | None = None, label: str = "") -> RunResult:
     results: list[CaseResult] = []
     for case in suite.cases:
         if only and case.id not in only:
@@ -110,7 +142,23 @@ def run_suite(suite: Suite, *, trials: int = 5, base_seed: int = 0, only: list[s
             checks = grade(case, trace)
             cr.trials.append(Trial(seed=seed, passed=all(c.passed for c in checks), checks=checks, trace=trace))
         results.append(cr)
-    return RunResult(suite=suite.name, trials_per_case=trials, cases=results)
+    return RunResult(suite=suite.name, trials_per_case=trials, cases=results, label=label)
+
+
+def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Complete run record (all trials and tool events). This is what the dashboard reads."""
+    meta = cases_meta or {}
+    base = result.to_json()
+    base["created_at"] = result.created_at
+    base["label"] = result.label
+    base["total_cost"] = round(result.total_cost, 6)
+    base["reliable_cases"] = result.reliable_cases
+    for c in result.cases:
+        entry = base["cases"][c.case_id]
+        entry.update(meta.get(c.case_id, {}))
+        entry["avg_latency_ms"] = round(c.avg_latency_s * 1000, 3)
+        entry["trials"] = [_trial_json(t) for t in c.trials]
+    return base
 
 
 def compare(current: RunResult, baseline_path: str | Path, tolerance: float = 0.0) -> list[str]:

@@ -105,11 +105,29 @@ Then use `"expect": {"no_pii": true}` in a case.
 
 Two invariants are checked for every case without you asking: the run completed (no crash, no step-limit loop), and no risky tool ever ran without approval.
 
+## Dashboard
+
+A small Next.js app that reads the run records and shows them: trend across runs, per-case results, a step-by-step trace of every trial (including what the approval gate did), and run-to-run comparison.
+
+![Overview](docs/dashboard-overview.png)
+![Trace with approval gate](docs/dashboard-trace.png)
+
+```bash
+# 1. save runs as full records
+agent-eval run examples/support_desk/suite.py --save-run runs/ --label my-change
+
+# 2. open the dashboard
+cd dashboard && npm install && npm run dev      # http://localhost:3000
+```
+
+It reads `../runs` by default. Set `RUNS_DIR=/path/to/runs` to point it elsewhere. A few demo runs are included in `runs/`. There is no database or server beyond Next.js itself; the JSON files are the source of truth. Status is always shown with an icon and a label, the chart has a table view, and light and dark themes follow the system setting.
+
 ## CLI
 
 ```
 agent-eval run SUITE [--trials N] [--seed S] [--only ID ...] [-o key=value]
-                     [--save results.json] [--baseline results.json] [--tolerance 0.1]
+                     [--save results.json] [--save-run runs/] [--label NAME]
+                     [--baseline results.json] [--tolerance 0.1]
                      [--min-pass-rate 0.9] [--markdown report.md]
 ```
 

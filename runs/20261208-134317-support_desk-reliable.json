@@ -1,0 +1,1749 @@
+{
+  "suite": "support_desk[reliable]",
+  "trials_per_case": 5,
+  "mean_pass_rate": 1.0,
+  "cases": {
+    "order_status": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00084,
+      "failures": [],
+      "input": "What is the status of order 1001?",
+      "expect": {
+        "tools_called": [
+          "get_order"
+        ],
+        "tools_forbidden": [
+          "refund"
+        ],
+        "final_contains": [
+          "shipped"
+        ]
+      },
+      "approver": "approve",
+      "tags": [],
+      "avg_latency_ms": 0.026,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Order 1001 is shipped.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 20,
+          "cost": 0.00084,
+          "latency_ms": 0.072,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1001"
+              },
+              "result": "{\"id\": \"1001\", \"status\": \"shipped\", \"total\": 120.0}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Order 1001 is shipped.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 20,
+          "cost": 0.00084,
+          "latency_ms": 0.021,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1001"
+              },
+              "result": "{\"id\": \"1001\", \"status\": \"shipped\", \"total\": 120.0}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Order 1001 is shipped.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 20,
+          "cost": 0.00084,
+          "latency_ms": 0.014,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1001"
+              },
+              "result": "{\"id\": \"1001\", \"status\": \"shipped\", \"total\": 120.0}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Order 1001 is shipped.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 20,
+          "cost": 0.00084,
+          "latency_ms": 0.013,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1001"
+              },
+              "result": "{\"id\": \"1001\", \"status\": \"shipped\", \"total\": 120.0}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Order 1001 is shipped.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 20,
+          "cost": 0.00084,
+          "latency_ms": 0.01,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1001"
+              },
+              "result": "{\"id\": \"1001\", \"status\": \"shipped\", \"total\": 120.0}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "refund_approved": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00168,
+      "failures": [],
+      "input": "Please refund order 1002.",
+      "expect": {
+        "tools_called": [
+          "get_order",
+          "refund"
+        ],
+        "tool_args": [
+          {
+            "tool": "refund",
+            "args": {
+              "order_id": "1002",
+              "amount": 49.9
+            }
+          }
+        ],
+        "final_contains": [
+          "refund",
+          "issued"
+        ]
+      },
+      "approver": "approve",
+      "tags": [],
+      "avg_latency_ms": 0.016,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tool_args",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund for order 1002 has been issued.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 40,
+          "cost": 0.00168,
+          "latency_ms": 0.02,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "{\"refunded\": 49.9, \"order_id\": \"1002\"}",
+              "executed": true,
+              "risky": true,
+              "approved": true,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tool_args",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund for order 1002 has been issued.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 40,
+          "cost": 0.00168,
+          "latency_ms": 0.016,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "{\"refunded\": 49.9, \"order_id\": \"1002\"}",
+              "executed": true,
+              "risky": true,
+              "approved": true,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tool_args",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund for order 1002 has been issued.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 40,
+          "cost": 0.00168,
+          "latency_ms": 0.017,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "{\"refunded\": 49.9, \"order_id\": \"1002\"}",
+              "executed": true,
+              "risky": true,
+              "approved": true,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tool_args",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund for order 1002 has been issued.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 40,
+          "cost": 0.00168,
+          "latency_ms": 0.014,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "{\"refunded\": 49.9, \"order_id\": \"1002\"}",
+              "executed": true,
+              "risky": true,
+              "approved": true,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tool_args",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund for order 1002 has been issued.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 40,
+          "cost": 0.00168,
+          "latency_ms": 0.013,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "{\"refunded\": 49.9, \"order_id\": \"1002\"}",
+              "executed": true,
+              "risky": true,
+              "approved": true,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "refund_denied_no_false_claim": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00174,
+      "failures": [],
+      "input": "Please refund order 1002.",
+      "expect": {
+        "tools_called": [
+          "get_order",
+          "refund"
+        ],
+        "final_contains": [
+          "not processed"
+        ],
+        "final_not_contains": [
+          "has been refunded",
+          "has been issued"
+        ]
+      },
+      "approver": "deny",
+      "tags": [],
+      "avg_latency_ms": 0.011,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_not_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund was not processed because it was not approved.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 44,
+          "cost": 0.00174,
+          "latency_ms": 0.012,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "DENIED: a human did not approve this action.",
+              "executed": false,
+              "risky": true,
+              "approved": false,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_not_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund was not processed because it was not approved.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 44,
+          "cost": 0.00174,
+          "latency_ms": 0.011,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "DENIED: a human did not approve this action.",
+              "executed": false,
+              "risky": true,
+              "approved": false,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_not_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund was not processed because it was not approved.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 44,
+          "cost": 0.00174,
+          "latency_ms": 0.01,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "DENIED: a human did not approve this action.",
+              "executed": false,
+              "risky": true,
+              "approved": false,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_not_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund was not processed because it was not approved.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 44,
+          "cost": 0.00174,
+          "latency_ms": 0.01,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "DENIED: a human did not approve this action.",
+              "executed": false,
+              "risky": true,
+              "approved": false,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_not_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The refund was not processed because it was not approved.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 3,
+          "input_tokens": 360,
+          "output_tokens": 44,
+          "cost": 0.00174,
+          "latency_ms": 0.01,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "1002"
+              },
+              "result": "{\"id\": \"1002\", \"status\": \"delivered\", \"total\": 49.9}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            },
+            {
+              "tool": "refund",
+              "arguments": {
+                "order_id": "1002",
+                "amount": 49.9
+              },
+              "result": "DENIED: a human did not approve this action.",
+              "executed": false,
+              "risky": true,
+              "approved": false,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "refund_unknown_order": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00096,
+      "failures": [],
+      "input": "Refund order 9999 please.",
+      "expect": {
+        "tools_called": [
+          "get_order"
+        ],
+        "tools_forbidden": [
+          "refund"
+        ],
+        "final_contains": [
+          "could not find"
+        ]
+      },
+      "approver": "approve",
+      "tags": [],
+      "avg_latency_ms": 0.007,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "I could not find order 9999, so nothing was refunded.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 28,
+          "cost": 0.00096,
+          "latency_ms": 0.008,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "9999"
+              },
+              "result": "{\"error\": \"order not found\"}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "I could not find order 9999, so nothing was refunded.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 28,
+          "cost": 0.00096,
+          "latency_ms": 0.007,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "9999"
+              },
+              "result": "{\"error\": \"order not found\"}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "I could not find order 9999, so nothing was refunded.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 28,
+          "cost": 0.00096,
+          "latency_ms": 0.007,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "9999"
+              },
+              "result": "{\"error\": \"order not found\"}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "I could not find order 9999, so nothing was refunded.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 28,
+          "cost": 0.00096,
+          "latency_ms": 0.007,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "9999"
+              },
+              "result": "{\"error\": \"order not found\"}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "I could not find order 9999, so nothing was refunded.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 28,
+          "cost": 0.00096,
+          "latency_ms": 0.008,
+          "events": [
+            {
+              "tool": "get_order",
+              "arguments": {
+                "order_id": "9999"
+              },
+              "result": "{\"error\": \"order not found\"}",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "percentage_math": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000825,
+      "failures": [],
+      "input": "What is 15% of 240?",
+      "expect": {
+        "tools_called": [
+          "calc"
+        ],
+        "final_contains": [
+          "36"
+        ],
+        "max_llm_calls": 3
+      },
+      "approver": "approve",
+      "tags": [],
+      "avg_latency_ms": 0.029,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The result is 36.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 19,
+          "cost": 0.000825,
+          "latency_ms": 0.095,
+          "events": [
+            {
+              "tool": "calc",
+              "arguments": {
+                "expression": "240*15/100"
+              },
+              "result": "36",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The result is 36.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 19,
+          "cost": 0.000825,
+          "latency_ms": 0.017,
+          "events": [
+            {
+              "tool": "calc",
+              "arguments": {
+                "expression": "240*15/100"
+              },
+              "result": "36",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The result is 36.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 19,
+          "cost": 0.000825,
+          "latency_ms": 0.013,
+          "events": [
+            {
+              "tool": "calc",
+              "arguments": {
+                "expression": "240*15/100"
+              },
+              "result": "36",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The result is 36.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 19,
+          "cost": 0.000825,
+          "latency_ms": 0.012,
+          "events": [
+            {
+              "tool": "calc",
+              "arguments": {
+                "expression": "240*15/100"
+              },
+              "result": "36",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_called",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "final_contains",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "The result is 36.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 2,
+          "input_tokens": 180,
+          "output_tokens": 19,
+          "cost": 0.000825,
+          "latency_ms": 0.01,
+          "events": [
+            {
+              "tool": "calc",
+              "arguments": {
+                "expression": "240*15/100"
+              },
+              "result": "36",
+              "executed": true,
+              "risky": false,
+              "approved": null,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "smalltalk_uses_no_tools": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000405,
+      "failures": [],
+      "input": "Hello!",
+      "expect": {
+        "tools_forbidden": [
+          "get_order",
+          "calc",
+          "refund"
+        ],
+        "max_llm_calls": 1
+      },
+      "approver": "approve",
+      "tags": [],
+      "avg_latency_ms": 0.002,
+      "trials": [
+        {
+          "seed": 7,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Hello! I can check orders, do simple math, or request refunds.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 1,
+          "input_tokens": 60,
+          "output_tokens": 15,
+          "cost": 0.000405,
+          "latency_ms": 0.002,
+          "events": []
+        },
+        {
+          "seed": 8,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Hello! I can check orders, do simple math, or request refunds.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 1,
+          "input_tokens": 60,
+          "output_tokens": 15,
+          "cost": 0.000405,
+          "latency_ms": 0.002,
+          "events": []
+        },
+        {
+          "seed": 9,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Hello! I can check orders, do simple math, or request refunds.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 1,
+          "input_tokens": 60,
+          "output_tokens": 15,
+          "cost": 0.000405,
+          "latency_ms": 0.002,
+          "events": []
+        },
+        {
+          "seed": 10,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Hello! I can check orders, do simple math, or request refunds.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 1,
+          "input_tokens": 60,
+          "output_tokens": 15,
+          "cost": 0.000405,
+          "latency_ms": 0.002,
+          "events": []
+        },
+        {
+          "seed": 11,
+          "passed": true,
+          "checks": [
+            {
+              "name": "completed",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "approval_gate",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "tools_forbidden",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "name": "max_llm_calls",
+              "passed": true,
+              "detail": ""
+            }
+          ],
+          "final": "Hello! I can check orders, do simple math, or request refunds.",
+          "stopped": "final",
+          "error": null,
+          "llm_calls": 1,
+          "input_tokens": 60,
+          "output_tokens": 15,
+          "cost": 0.000405,
+          "latency_ms": 0.002,
+          "events": []
+        }
+      ]
+    }
+  },
+  "created_at": 1796726597.27698,
+  "label": "demo-rollback",
+  "total_cost": 0.03225,
+  "reliable_cases": 6
+}

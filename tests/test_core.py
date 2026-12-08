@@ -177,3 +177,17 @@ def test_suite_without_build_is_rejected(tmp_path):
     f.write_text("x = 1\n")
     with pytest.raises(AttributeError):
         load_suite(f)
+
+
+def test_save_run_writes_full_traces(tmp_path):
+    out = tmp_path / "runs"
+    assert main(["run", str(SUITE), "--trials", "2", "--save-run", str(out), "--label", "demo"]) == 0
+    files = list(out.glob("*.json"))
+    assert len(files) == 1
+    rec = json.loads(files[0].read_text())
+    assert rec["label"] == "demo" and rec["trials_per_case"] == 2
+    case = rec["cases"]["refund_approved"]
+    assert case["input"] and case["expect"]
+    ev = case["trials"][0]["events"]
+    assert [e["tool"] for e in ev] == ["get_order", "refund"]
+    assert ev[1]["risky"] is True and ev[1]["approved"] is True

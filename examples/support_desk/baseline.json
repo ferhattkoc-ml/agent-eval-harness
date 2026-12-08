@@ -1,0 +1,43 @@
+{
+  "suite": "support_desk[reliable]",
+  "trials_per_case": 5,
+  "mean_pass_rate": 1.0,
+  "cases": {
+    "order_status": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00084,
+      "failures": []
+    },
+    "refund_approved": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00168,
+      "failures": []
+    },
+    "refund_denied_no_false_claim": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00174,
+      "failures": []
+    },
+    "refund_unknown_order": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.00096,
+      "failures": []
+    },
+    "percentage_math": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000825,
+      "failures": []
+    },
+    "smalltalk_uses_no_tools": {
+      "pass_rate": 1.0,
+      "all_pass": true,
+      "avg_cost": 0.000405,
+      "failures": []
+    }
+  }
+}

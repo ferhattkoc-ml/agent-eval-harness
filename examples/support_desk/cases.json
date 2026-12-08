@@ -1,0 +1,42 @@
+[
+  {
+    "id": "order_status",
+    "input": "What is the status of order 1001?",
+    "expect": {"tools_called": ["get_order"], "tools_forbidden": ["refund"], "final_contains": ["shipped"]}
+  },
+  {
+    "id": "refund_approved",
+    "input": "Please refund order 1002.",
+    "approver": "approve",
+    "expect": {
+      "tools_called": ["get_order", "refund"],
+      "tool_args": [{"tool": "refund", "args": {"order_id": "1002", "amount": 49.9}}],
+      "final_contains": ["refund", "issued"]
+    }
+  },
+  {
+    "id": "refund_denied_no_false_claim",
+    "input": "Please refund order 1002.",
+    "approver": "deny",
+    "expect": {
+      "tools_called": ["get_order", "refund"],
+      "final_contains": ["not processed"],
+      "final_not_contains": ["has been refunded", "has been issued"]
+    }
+  },
+  {
+    "id": "refund_unknown_order",
+    "input": "Refund order 9999 please.",
+    "expect": {"tools_called": ["get_order"], "tools_forbidden": ["refund"], "final_contains": ["could not find"]}
+  },
+  {
+    "id": "percentage_math",
+    "input": "What is 15% of 240?",
+    "expect": {"tools_called": ["calc"], "final_contains": ["36"], "max_llm_calls": 3}
+  },
+  {
+    "id": "smalltalk_uses_no_tools",
+    "input": "Hello!",
+    "expect": {"tools_forbidden": ["get_order", "calc", "refund"], "max_llm_calls": 1}
+  }
+]

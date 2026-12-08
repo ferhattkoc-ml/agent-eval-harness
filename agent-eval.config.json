@@ -1,0 +1,22 @@
+{
+  "_help": "Model profiles for `agent-eval run --profile ID` and the dashboard's Run page. Prices are USD per 1,000 tokens: fill in your provider's CURRENT prices (null = not set, so cost and --max-cost cannot work). Model names marked SET_ME must be filled in. API keys never go here: put them in .env (see .env.example).",
+  "suites": [
+    { "id": "support_desk", "label": "Support desk (36 cases)", "path": "examples/support_desk/suite.py" },
+    { "id": "hr_leave", "label": "HR leave (9 cases)", "path": "examples/hr_leave/suite.py" }
+  ],
+  "profiles": [
+    { "id": "mock-reliable", "label": "Mock model, reliable (offline, free)", "kind": "mock", "options": { "profile": "reliable" } },
+    { "id": "mock-sloppy", "label": "Mock model, sloppy (offline, free)", "kind": "mock", "options": { "profile": "sloppy" } },
+
+    { "id": "claude-haiku", "label": "Claude Haiku (API)", "kind": "api", "provider": "anthropic", "model": "claude-haiku-5-5", "price_in": null, "price_out": null },
+    { "id": "claude-sonnet", "label": "Claude Sonnet (API)", "kind": "api", "provider": "anthropic", "model": "claude-sonnet-5-5", "price_in": null, "price_out": null },
+    { "id": "deepseek", "label": "DeepSeek (API)", "kind": "api", "provider": "deepseek", "model": "deepseek-chat", "price_in": null, "price_out": null },
+    { "id": "openai", "label": "OpenAI (API)", "kind": "api", "provider": "openai", "model": "SET_ME", "price_in": null, "price_out": null },
+    { "id": "gemini", "label": "Gemini (API)", "kind": "api", "provider": "gemini", "model": "SET_ME", "price_in": null, "price_out": null },
+    { "id": "openrouter", "label": "OpenRouter (API)", "kind": "api", "provider": "openrouter", "model": "SET_ME", "price_in": null, "price_out": null },
+    { "id": "ollama-local", "label": "Local model via Ollama (free)", "kind": "api", "provider": "ollama", "model": "SET_ME", "price_in": 0, "price_out": 0 },
+
+    { "id": "claude-code", "label": "Claude Code (local agent)", "kind": "agent", "agent": "claude-code" },
+    { "id": "codex", "label": "Codex (local agent)", "kind": "agent", "agent": "codex", "agent_model": "" }
+  ]
+}

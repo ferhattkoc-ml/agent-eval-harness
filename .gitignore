@@ -4,3 +4,9 @@ __pycache__/
 .venv/
 dist/
 build/
+
+# Secrets and local state: never commit
+.env
+.env.*
+!.env.example
+.jobs/

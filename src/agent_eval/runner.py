@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .agent import run_agent
 from .graders import grade
@@ -84,6 +85,8 @@ class RunResult:
     created_at: float = field(default_factory=time.time)
     label: str = ""
     demo: bool = False  # sample data: `agent-eval clean --demo` removes it
+    stopped_early: str | None = None  # "budget" or "cancelled" when the run did not finish
+    planned_trials: int = 0
 
     @property
     def mean_pass_rate(self) -> float:
@@ -182,20 +185,61 @@ def run_suite(
     workers: int = 1,
     tags: list[str] | None = None,
     demo: bool = False,
+    max_cost: float | None = None,
+    stop_event: threading.Event | None = None,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
 ) -> RunResult:
-    """Run the suite. `workers > 1` runs trials in parallel (useful for slow real models)."""
+    """Run the suite. `workers > 1` runs trials in parallel (useful for slow real models).
+
+    `max_cost` is a hard budget in USD: once the running total reaches it, no new trial starts and the run is
+    saved as partial (a trial already in flight still finishes, so overshoot is at most `workers` trials).
+    Setting `stop_event` cancels the same way. Both leave `stopped_early` set on the result.
+    """
     selected = [c for c in suite.cases if (not only or c.id in only) and (not tags or set(tags) & set(c.tags))]
     jobs = [(c, base_seed + t) for c in selected for t in range(trials)]
+    lock = threading.Lock()
+    state = {"done": 0, "cost": 0.0, "stopped": None, "current": ""}
+
+    def progress(running: bool = True) -> None:
+        if on_progress:
+            on_progress({"done": state["done"], "total": len(jobs), "cost": state["cost"], "current": state["current"], "running": running})
+
+    def work(job: tuple[Case, int]) -> Trial | None:
+        case, seed = job
+        with lock:
+            if state["stopped"]:
+                return None
+            if stop_event is not None and stop_event.is_set():
+                state["stopped"] = "cancelled"
+                return None
+            if max_cost is not None and state["cost"] >= max_cost:
+                state["stopped"] = "budget"
+                return None
+            state["current"] = case.id
+        trial = _run_one(suite, case, seed)
+        with lock:
+            state["done"] += 1
+            state["cost"] += trial.trace.cost
+            progress()
+        return trial
+
+    progress()
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            done = list(pool.map(lambda j: _run_one(suite, j[0], j[1]), jobs))
+            done = list(pool.map(work, jobs))
     else:
-        done = [_run_one(suite, c, s) for c, s in jobs]
+        done = [work(j) for j in jobs]
 
-    results: dict[str, CaseResult] = {c.id: CaseResult(case_id=c.id) for c in selected}
+    results: dict[str, CaseResult] = {}
     for (case, _), trial in zip(jobs, done):
-        results[case.id].trials.append(trial)
-    return RunResult(suite=suite.name, trials_per_case=trials, cases=list(results.values()), label=label, demo=demo)
+        if trial is None:
+            continue  # skipped by budget or cancel: leave the case out rather than record an empty one
+        results.setdefault(case.id, CaseResult(case_id=case.id)).trials.append(trial)
+    progress(running=False)
+    return RunResult(
+        suite=suite.name, trials_per_case=trials, cases=list(results.values()), label=label, demo=demo,
+        stopped_early=state["stopped"], planned_trials=len(jobs),
+    )
 
 
 def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -205,6 +249,9 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     base["created_at"] = result.created_at
     base["label"] = result.label
     base["demo"] = result.demo
+    base["stopped_early"] = result.stopped_early
+    base["planned_trials"] = result.planned_trials
+    base["completed_trials"] = sum(len(c.trials) for c in result.cases)
     base["total_cost"] = round(result.total_cost, 6)
     base["reliable_cases"] = result.reliable_cases
     base["flaky_cases"] = result.flaky_cases

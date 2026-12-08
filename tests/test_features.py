@@ -337,3 +337,152 @@ def test_save_run_never_overwrites_an_existing_record(tmp_path):
     for _ in range(3):
         main(["run", str(SUITE), "--trials", "1", "--only", "status_shipped", "--save-run", str(runs)])
     assert len(list(runs.glob("*.json"))) == 3
+
+
+# ---------------------------------------------------------------- env, profiles, budget, cancel, progress
+def test_env_loader_never_overrides_and_returns_names_only(tmp_path, monkeypatch):
+    from agent_eval.envfile import load_env, parse_env
+    f = tmp_path / ".env"
+    f.write_text("# c\nFOO_KEY=abc123\nexport BAR_KEY='quoted'\nEMPTY_KEY=\nALREADY=fromfile\n")
+    monkeypatch.setenv("ALREADY", "fromenv")
+    monkeypatch.delenv("FOO_KEY", raising=False)
+    monkeypatch.delenv("BAR_KEY", raising=False)
+    loaded = load_env(f)
+    assert sorted(loaded) == ["BAR_KEY", "FOO_KEY"] and "abc123" not in " ".join(loaded)
+    import os
+    assert os.environ["FOO_KEY"] == "abc123" and os.environ["BAR_KEY"] == "quoted" and os.environ["ALREADY"] == "fromenv"
+    assert "EMPTY_KEY" not in parse_env(f.read_text())
+    assert load_env(tmp_path / "missing.env") == []
+
+
+def test_env_example_is_safe_to_publish_and_env_is_ignored():
+    example = (ROOT / ".env.example").read_text()
+    from agent_eval.envfile import parse_env
+    assert parse_env(example) == {}                       # every key is empty: no secrets in the template
+    ignore = (ROOT / ".gitignore").read_text().splitlines()
+    assert ".env" in ignore and "!.env.example" in ignore
+
+
+CONFIG = {
+    "profiles": [
+        {"id": "mock", "kind": "mock", "label": "Mock sloppy", "options": {"profile": "sloppy"}},
+        {"id": "needs-key", "kind": "api", "provider": "deepseek", "model": "m"},
+        {"id": "no-model", "kind": "api", "provider": "ollama", "model": "SET_ME"},
+    ]
+}
+
+
+def test_profile_runs_and_reports_why_it_cannot(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps(CONFIG))
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    out = tmp_path / "runs"
+    assert main(["run", str(SUITE), "--config", str(cfg), "--profile", "mock", "--trials", "2", "--only", "refund_approved", "--save-run", str(out), "--env-file", str(tmp_path / "none")]) == 0
+    rec = json.loads(next(out.glob("*.json")).read_text())
+    assert rec["suite"] == "support_desk[sloppy]" and rec["label"] == "Mock sloppy"
+    with pytest.raises(SystemExit, match="DEEPSEEK_API_KEY is not set"):
+        main(["run", str(SUITE), "--config", str(cfg), "--profile", "needs-key", "--env-file", str(tmp_path / "none")])
+    with pytest.raises(SystemExit, match="model name is not set"):
+        main(["run", str(SUITE), "--config", str(cfg), "--profile", "no-model", "--env-file", str(tmp_path / "none")])
+    with pytest.raises(SystemExit, match="unknown profile"):
+        main(["run", str(SUITE), "--config", str(cfg), "--profile", "nope"])
+
+
+def test_models_command_shows_key_status_but_never_the_value(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps(CONFIG))
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-super-secret-value")
+    assert main(["models", "--config", str(cfg), "--env-file", str(tmp_path / "none")]) == 0
+    text = capsys.readouterr().out
+    assert "DEEPSEEK_API_KEY (set)" in text and "sk-super-secret-value" not in text
+
+
+def test_max_cost_requires_known_prices_and_stops_the_run(tmp_path):
+    with pytest.raises(SystemExit, match="needs prices"):
+        main(["run", str(SUITE), "--provider", "ollama", "--model", "m", "--max-cost", "1"])
+    with pytest.raises(SystemExit, match="cannot be enforced"):
+        main(["run", str(SUITE), "--agent", "codex", "--max-cost", "1"])
+    suite = load_suite(SUITE)
+    full = run_suite(suite, trials=5)
+    budget = full.total_cost / 4
+    partial = run_suite(suite, trials=5, max_cost=budget)
+    done = sum(len(c.trials) for c in partial.cases)
+    assert partial.stopped_early == "budget" and 0 < done < partial.planned_trials
+    assert partial.total_cost < budget * 1.2                  # overshoot is at most one trial
+
+
+def test_budget_saved_record_is_marked_partial():
+    suite = load_suite(SUITE)
+    from agent_eval.runner import full_json
+    rec = full_json(run_suite(suite, trials=5, max_cost=0.01), {})
+    assert rec["stopped_early"] == "budget" and rec["completed_trials"] < rec["planned_trials"]
+
+
+def test_cancel_saves_what_finished_and_marks_the_run(tmp_path):
+    import threading
+    ev = threading.Event()
+    suite = load_suite(SUITE)
+    seen = []
+
+    def prog(p):
+        seen.append(p["done"])
+        if p["done"] >= 7:
+            ev.set()
+
+    r = run_suite(suite, trials=5, stop_event=ev, on_progress=prog)
+    assert r.stopped_early == "cancelled" and sum(len(c.trials) for c in r.cases) == 7 and seen[-1] == 7
+
+
+def test_progress_file_goes_running_then_done(tmp_path):
+    prog = tmp_path / "p.json"
+    out = tmp_path / "runs"
+    assert main(["run", str(SUITE), "--trials", "2", "--only", "status_shipped", "--progress", str(prog), "--save-run", str(out)]) == 0
+    p = json.loads(prog.read_text())
+    assert p["state"] == "done" and p["done"] == p["total"] == 2 and Path(p["record"]).exists()
+
+
+SLOW_SUITE = """
+import time
+from agent_eval import LLMResponse, Suite, ToolRegistry, Case
+class Slow:
+    def complete(self, messages, tools):
+        time.sleep(0.15)
+        return LLMResponse(content="ok", input_tokens=10, output_tokens=5)
+def build(options):
+    return Suite(name="slow", llm_factory=lambda seed: Slow(), tools=ToolRegistry(),
+                 cases=[Case(f"c{i}", "hi", expect={"final_contains": ["ok"]}) for i in range(40)])
+"""
+
+
+def test_sigterm_cancels_gracefully_and_saves_a_partial_record(tmp_path):
+    import os, signal, time
+    suite = tmp_path / "slow_suite.py"
+    suite.write_text(SLOW_SUITE)
+    runs, prog = tmp_path / "runs", tmp_path / "p.json"
+    env = {**os.environ, "PYTHONPATH": SRC}
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "agent_eval.cli", "run", str(suite), "--trials", "1", "--progress", str(prog), "--save-run", str(runs)],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        if prog.exists() and json.loads(prog.read_text()).get("done", 0) >= 3:
+            break
+        time.sleep(0.05)
+    proc.send_signal(signal.SIGTERM)
+    out, err = proc.communicate(timeout=30)
+    rec = json.loads(next(runs.glob("*.json")).read_text())
+    assert rec["stopped_early"] == "cancelled" and 3 <= rec["completed_trials"] < 40, (out, err)
+    assert json.loads(prog.read_text())["state"] == "cancelled"
+
+
+def test_models_json_has_status_and_no_secrets(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps(CONFIG))
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-do-not-leak")
+    assert main(["models", "--json", "--config", str(cfg), "--env-file", str(tmp_path / "none")]) == 0
+    raw = capsys.readouterr().out
+    rows = {r["id"]: r for r in json.loads(raw)}
+    assert rows["needs-key"]["key_set"] is True and rows["needs-key"]["problem"] is None
+    assert rows["no-model"]["problem"] == "model name is not set" and rows["mock"]["key_env"] is None
+    assert "sk-do-not-leak" not in raw

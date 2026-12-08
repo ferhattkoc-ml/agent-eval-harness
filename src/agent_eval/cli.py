@@ -9,9 +9,13 @@ import time
 from pathlib import Path
 
 import re
+import signal
+import threading
 
 from .cli_agents import make_agent_factory
+from .envfile import load_env
 from .judges import llm_judge
+from .profiles import DEFAULT_CONFIG, find_profile, key_env_for, load_config, profile_problem
 from .providers import make_llm_factory
 from .report import junit_xml, markdown_report, text_report
 from .runner import compare, compare_json, full_json, regrade, run_suite
@@ -29,8 +33,41 @@ def _parse_options(pairs: list[str]) -> dict[str, str]:
     return out
 
 
+def _write_progress(path: str, payload: dict) -> None:
+    tmp = path + ".tmp"
+    Path(tmp).write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(tmp, path)  # atomic: a reader never sees a half-written file
+
+
+def _apply_profile(args: argparse.Namespace, options: dict[str, str]) -> None:
+    """Fill unset run arguments from a named profile in the config file. Explicit flags win."""
+    prof = find_profile(load_config(args.config), args.profile)
+    if problem := profile_problem(prof):
+        raise SystemExit(f"profile '{args.profile}' cannot run: {problem}")
+    kind = prof.get("kind")
+    if kind == "mock":
+        for k, v in (prof.get("options") or {}).items():
+            options.setdefault(k, str(v))
+    elif kind == "api":
+        args.provider = args.provider or prof.get("provider")
+        args.model = args.model or prof.get("model")
+        args.base_url = args.base_url or prof.get("base_url")
+        args.api_key_env = args.api_key_env or prof.get("api_key_env")
+    elif kind == "agent":
+        args.agent = args.agent or prof.get("agent")
+        args.agent_model = args.agent_model or prof.get("agent_model") or None
+        args.agent_cmd = args.agent_cmd or prof.get("agent_cmd")
+    args.price_in = args.price_in or float(prof.get("price_in") or 0)
+    args.price_out = args.price_out or float(prof.get("price_out") or 0)
+    args.label = args.label or prof.get("label") or prof["id"]
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
-    suite = load_suite(args.suite, _parse_options(args.option))
+    load_env(args.env_file)  # keys come from the environment or a local, git-ignored .env
+    options = _parse_options(args.option)
+    if args.profile:
+        _apply_profile(args, options)
+    suite = load_suite(args.suite, options)
     if args.provider and args.agent:
         raise SystemExit("use either --provider (API model) or --agent (external agent), not both")
     if args.provider:
@@ -53,10 +90,35 @@ def _cmd_run(args: argparse.Namespace) -> int:
         suite.judge = llm_judge(make_llm_factory(args.judge_provider, args.judge_model, base_url=args.judge_base_url, api_key_env=args.judge_api_key_env, timeout=args.timeout))
     if args.price_in or args.price_out:
         suite.pricing = Pricing(args.price_in, args.price_out)
-    result = run_suite(
-        suite, trials=args.trials, base_seed=args.seed, only=args.only, label=args.label, workers=args.workers, tags=args.tag, demo=args.demo
-    )
+    if args.max_cost is not None:  # a budget is only enforceable when the cost is actually known
+        if args.provider and not (args.price_in or args.price_out):
+            raise SystemExit("--max-cost needs prices: set price_in / price_out on the profile (or --price-in/--price-out). A cap cannot work on $0.")
+        if args.agent in ("codex", "command"):
+            raise SystemExit(f"--max-cost cannot be enforced for '{args.agent}': it does not report cost. Use a smaller --trials instead.")
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())  # finish the trial in flight, save what is done, then exit
+    started = time.time()
+
+    def on_progress(p: dict) -> None:
+        if args.progress:
+            _write_progress(args.progress, {**p, "state": "running" if p["running"] else "finishing", "started_at": started, "updated_at": time.time()})
+
+    try:
+        result = run_suite(
+            suite, trials=args.trials, base_seed=args.seed, only=args.only, label=args.label, workers=args.workers,
+            tags=args.tag, demo=args.demo, max_cost=args.max_cost, stop_event=stop, on_progress=on_progress,
+        )
+    except BaseException as exc:
+        if args.progress:
+            _write_progress(args.progress, {"state": "failed", "error": f"{type(exc).__name__}: {exc}", "started_at": started, "updated_at": time.time()})
+        raise
     print(text_report(result))
+    saved_record = None
+    if result.stopped_early:
+        why = {"budget": f"cost limit of ${args.max_cost} reached", "cancelled": "cancelled"}[result.stopped_early]
+        done = sum(len(c.trials) for c in result.cases)
+        print(f"\nSTOPPED EARLY ({why}): {done} of {result.planned_trials} planned trials ran. The record is partial.")
 
     if args.save:
         Path(args.save).write_text(json.dumps(result.to_json(), indent=2) + "\n", encoding="utf-8")
@@ -74,6 +136,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         meta = {c.id: {"input": c.input, "expect": c.expect, "approver": c.approver, "tags": c.tags} for c in suite.cases}
         target.write_text(json.dumps(full_json(result, meta), indent=2) + "\n", encoding="utf-8")
         print(f"\nsaved run record: {target}")
+        saved_record = str(target)
     if args.markdown:
         Path(args.markdown).write_text(markdown_report(result), encoding="utf-8")
     if args.junit:
@@ -81,6 +144,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(markdown_report(result))
+
+    if args.progress:
+        _write_progress(args.progress, {
+            "state": result.stopped_early or "done", "done": sum(len(c.trials) for c in result.cases), "total": result.planned_trials,
+            "cost": result.total_cost, "record": saved_record, "started_at": started, "updated_at": time.time(),
+        })
 
     code = 0
     if args.baseline:
@@ -144,6 +213,38 @@ def _cmd_clean(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_models(args: argparse.Namespace) -> int:
+    """List the profiles in the config and whether each is ready. Shows only whether a key is set, never its value."""
+    load_env(args.env_file)
+    cfg = load_config(args.config)
+    if not cfg.get("profiles"):
+        print(f"no profiles in {args.config}")
+        return 0
+    if args.json:  # machine-readable, used by the dashboard. Key status only, never a value.
+        rows = []
+        for pr in cfg["profiles"]:
+            env = key_env_for(pr)
+            rows.append({
+                "id": pr["id"], "label": pr.get("label", pr["id"]), "kind": pr.get("kind"), "provider": pr.get("provider"),
+                "model": pr.get("model") or pr.get("agent_model") or pr.get("agent"), "agent": pr.get("agent"),
+                "key_env": env, "key_set": bool(env and os.environ.get(env)),
+                "price_in": pr.get("price_in"), "price_out": pr.get("price_out"),
+                "priced": pr.get("price_in") is not None and pr.get("price_out") is not None,
+                "problem": profile_problem(pr),
+            })
+        print(json.dumps(rows))
+        return 0
+    print(f"{'id':<16} {'kind':<6} {'model / agent':<26} {'key':<24} {'price in/out per 1k':<20} status")
+    for pr in cfg["profiles"]:
+        env = key_env_for(pr)
+        key = "-" if env is None else (f"{env} (set)" if os.environ.get(env) else f"{env} (missing)")
+        model = pr.get("model") or pr.get("agent") or "mock"
+        price = f"{pr.get('price_in')}/{pr.get('price_out')}" if pr.get("price_in") is not None else "not set"
+        problem = profile_problem(pr)
+        print(f"{pr['id']:<16} {pr.get('kind', '?'):<6} {str(model):<26} {key:<24} {price:<20} {'ready' if not problem else problem}")
+    return 0
+
+
 def _load_record(path: str) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -188,6 +289,11 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--only", nargs="*", help="run only these case ids")
     run.add_argument("--tag", nargs="*", help="run only cases carrying any of these tags")
     run.add_argument("--workers", type=int, default=1, help="parallel trials (use for slow real models)")
+    run.add_argument("--profile", help="a named profile from the config file (model or agent, pricing): see `agent-eval models`")
+    run.add_argument("--config", default=DEFAULT_CONFIG, help=f"profiles file (default {DEFAULT_CONFIG})")
+    run.add_argument("--env-file", default=".env", help="load API keys from this file if it exists (default .env; never overrides real environment variables)")
+    run.add_argument("--max-cost", type=float, default=None, metavar="USD", help="hard budget: stop starting new trials once this much has been spent; the partial run is saved")
+    run.add_argument("--progress", metavar="FILE", help="write live progress JSON here (used by the dashboard)")
     run.add_argument("--provider", help="evaluate an API model: anthropic, openai, openrouter, groq, together, mistral, deepseek, gemini, ollama, lmstudio, custom")
     run.add_argument("--model", help="model name for --provider")
     run.add_argument("--base-url", help="override the provider URL (required for --provider custom)")
@@ -231,6 +337,12 @@ def main(argv: list[str] | None = None) -> int:
     cl.add_argument("--label", help="records with exactly this label")
     cl.add_argument("--yes", action="store_true", help="actually delete (default is a dry run)")
     cl.set_defaults(fn=_cmd_clean)
+
+    md = sub.add_parser("models", help="list model profiles and which API keys are set")
+    md.add_argument("--config", default=DEFAULT_CONFIG)
+    md.add_argument("--env-file", default=".env")
+    md.add_argument("--json", action="store_true", help="machine-readable output")
+    md.set_defaults(fn=_cmd_models)
 
     ls = sub.add_parser("list", help="list saved run records")
     ls.add_argument("dir", nargs="?", default="runs")

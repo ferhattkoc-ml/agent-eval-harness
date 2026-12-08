@@ -1,22 +1,175 @@
 {
-  "_help": "Model profiles for `agent-eval run --profile ID` and the dashboard's Run page. Prices are USD per 1,000 tokens: fill in your provider's CURRENT prices (null = not set, so cost and --max-cost cannot work). Model names marked SET_ME must be filled in. API keys never go here: put them in .env (see .env.example).",
+  "_help": "Model profiles for `agent-eval run --profile ID` and the dashboard's Run page. Prices are USD per 1,000 tokens (the provider's per-million price divided by 1000), one number each for input and output. They CHANGE: price_checked says when each was read from price_source, and price_note says which rate was used. Where a provider has several rates (peak/off-peak, long prompts, promos) the HIGHER one is used so a --max-cost cap stays safe. Models marked SET_ME need a name from you. API keys never go here: put them in .env (see .env.example).",
   "suites": [
-    { "id": "support_desk", "label": "Support desk (36 cases)", "path": "examples/support_desk/suite.py" },
-    { "id": "hr_leave", "label": "HR leave (9 cases)", "path": "examples/hr_leave/suite.py" }
+    {
+      "id": "support_desk",
+      "label": "Support desk (36 cases)",
+      "path": "examples/support_desk/suite.py"
+    },
+    {
+      "id": "hr_leave",
+      "label": "HR leave (9 cases)",
+      "path": "examples/hr_leave/suite.py"
+    }
   ],
   "profiles": [
-    { "id": "mock-reliable", "label": "Mock model, reliable (offline, free)", "kind": "mock", "options": { "profile": "reliable" } },
-    { "id": "mock-sloppy", "label": "Mock model, sloppy (offline, free)", "kind": "mock", "options": { "profile": "sloppy" } },
-
-    { "id": "claude-haiku", "label": "Claude Haiku (API)", "kind": "api", "provider": "anthropic", "model": "claude-haiku-5-5", "price_in": null, "price_out": null },
-    { "id": "claude-sonnet", "label": "Claude Sonnet (API)", "kind": "api", "provider": "anthropic", "model": "claude-sonnet-5-5", "price_in": null, "price_out": null },
-    { "id": "deepseek", "label": "DeepSeek (API)", "kind": "api", "provider": "deepseek", "model": "deepseek-chat", "price_in": null, "price_out": null },
-    { "id": "openai", "label": "OpenAI (API)", "kind": "api", "provider": "openai", "model": "SET_ME", "price_in": null, "price_out": null },
-    { "id": "gemini", "label": "Gemini (API)", "kind": "api", "provider": "gemini", "model": "SET_ME", "price_in": null, "price_out": null },
-    { "id": "openrouter", "label": "OpenRouter (API)", "kind": "api", "provider": "openrouter", "model": "SET_ME", "price_in": null, "price_out": null },
-    { "id": "ollama-local", "label": "Local model via Ollama (free)", "kind": "api", "provider": "ollama", "model": "SET_ME", "price_in": 0, "price_out": 0 },
-
-    { "id": "claude-code", "label": "Claude Code (local agent)", "kind": "agent", "agent": "claude-code" },
-    { "id": "codex", "label": "Codex (local agent)", "kind": "agent", "agent": "codex", "agent_model": "" }
+    {
+      "id": "mock-reliable",
+      "label": "Mock model, reliable (offline, free)",
+      "kind": "mock",
+      "options": {
+        "profile": "reliable"
+      }
+    },
+    {
+      "id": "mock-sloppy",
+      "label": "Mock model, sloppy (offline, free)",
+      "kind": "mock",
+      "options": {
+        "profile": "sloppy"
+      }
+    },
+    {
+      "id": "claude-haiku",
+      "label": "Claude Haiku 5.5 (API)",
+      "kind": "api",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "price_in": 0.0001,
+      "price_out": 0.0005,
+      "price_checked": "2026-12-08",
+      "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_note": "Rate for prompts up to 100K tokens ($0.10 / $0.50 per MTok). Above 100K it is $0.50 / $2.50. Cache and batch discounts are not applied."
+    },
+    {
+      "id": "claude-sonnet",
+      "label": "Claude Sonnet 5.5 (API)",
+      "kind": "api",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "price_in": 0.002,
+      "price_out": 0.01,
+      "price_checked": "2026-12-08",
+      "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_note": "$2 / $10 per MTok. Cache and batch discounts are not applied."
+    },
+    {
+      "id": "claude-opus",
+      "label": "Claude Opus 5.5 (API)",
+      "kind": "api",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "price_in": 0.004,
+      "price_out": 0.02,
+      "price_checked": "2026-12-08",
+      "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "price_note": "$4 / $20 per MTok. Cache and batch discounts are not applied."
+    },
+    {
+      "id": "deepseek-flash",
+      "label": "DeepSeek Flash (API)",
+      "kind": "api",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "price_in": 0.0003,
+      "price_out": 0.0012,
+      "price_checked": "2026-12-08",
+      "price_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "price_note": "Peak-hour, cache-miss rate ($0.30 / $1.20 per MTok), an upper bound: off-peak is half, cache hits are far cheaper. The pricing page's table cells are not labelled per column, so the Flash/Pro assignment was inferred by order; verify at price_source. The older name deepseek-chat is no longer listed there."
+    },
+    {
+      "id": "deepseek-pro",
+      "label": "DeepSeek V4 Pro (API)",
+      "kind": "api",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "price_in": 0.00132,
+      "price_out": 0.00396,
+      "price_checked": "2026-12-08",
+      "price_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "price_note": "Peak-hour, cache-miss rate ($1.32 / $3.96 per MTok), an upper bound; off-peak is half. Same column-mapping caveat as DeepSeek Flash."
+    },
+    {
+      "id": "openai-luna",
+      "label": "OpenAI GPT-6 Luna (API)",
+      "kind": "api",
+      "provider": "openai",
+      "model": "gpt-6-luna",
+      "price_in": 0.0001,
+      "price_out": 0.0005,
+      "price_checked": "2026-12-08",
+      "price_source": "https://developers.openai.com/api/docs/pricing",
+      "price_note": "$0.10 / $0.50 per MTok, short context (up to 272K input tokens)."
+    },
+    {
+      "id": "openai-terra",
+      "label": "OpenAI GPT-6.1 Terra (API)",
+      "kind": "api",
+      "provider": "openai",
+      "model": "gpt-6.1-terra",
+      "price_in": 0.001,
+      "price_out": 0.005,
+      "price_checked": "2026-12-08",
+      "price_source": "https://developers.openai.com/api/docs/pricing",
+      "price_note": "$1 / $5 per MTok, short context (up to 272K input tokens)."
+    },
+    {
+      "id": "gemini-flash-lite",
+      "label": "Gemini 3.5 Flash-Lite (API)",
+      "kind": "api",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "price_in": 0.0003,
+      "price_out": 0.0025,
+      "price_checked": "2026-12-08",
+      "price_source": "https://aistudio.google.com/docs/pricing",
+      "price_note": "$0.30 / $2.50 per MTok for text input and output."
+    },
+    {
+      "id": "gemini-flash",
+      "label": "Gemini 3.8 Flash (API)",
+      "kind": "api",
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "price_in": 0.0015,
+      "price_out": 0.0075,
+      "price_checked": "2026-12-08",
+      "price_source": "https://aistudio.google.com/docs/pricing",
+      "price_note": "Promo price is $0.75 / $3.75 through 2026-12-31; this uses the higher price from 2027-01-01 ($1.50 / $7.50) as an upper bound."
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter (API)",
+      "kind": "api",
+      "provider": "openrouter",
+      "model": "SET_ME",
+      "price_in": null,
+      "price_out": null,
+      "price_note": "Set the model you route to and its price from openrouter.ai."
+    },
+    {
+      "id": "ollama-local",
+      "label": "Local model via Ollama (free)",
+      "kind": "api",
+      "provider": "ollama",
+      "model": "SET_ME",
+      "price_in": 0,
+      "price_out": 0,
+      "price_note": "Set the name of a model you have pulled (`ollama list`)."
+    },
+    {
+      "id": "claude-code",
+      "label": "Claude Code (local agent)",
+      "kind": "agent",
+      "agent": "claude-code"
+    },
+    {
+      "id": "codex",
+      "label": "Codex (local agent)",
+      "kind": "agent",
+      "agent": "codex",
+      "agent_model": "",
+      "price_note": "Set agent_model to a model your Codex account supports; leaving it empty uses your Codex default."
+    }
   ]
 }

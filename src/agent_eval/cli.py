@@ -232,6 +232,7 @@ def _cmd_models(args: argparse.Namespace) -> int:
                 "price_in": pr.get("price_in"), "price_out": pr.get("price_out"),
                 "priced": pr.get("price_in") is not None and pr.get("price_out") is not None,
                 "problem": profile_problem(pr),
+                "price_checked": pr.get("price_checked"), "price_source": pr.get("price_source"), "price_note": pr.get("price_note"),
             })
         print(json.dumps(rows))
         return 0
@@ -241,6 +242,8 @@ def _cmd_models(args: argparse.Namespace) -> int:
         key = "-" if env is None else (f"{env} (set)" if os.environ.get(env) else f"{env} (missing)")
         model = pr.get("model") or pr.get("agent") or "mock"
         price = f"{pr.get('price_in')}/{pr.get('price_out')}" if pr.get("price_in") is not None else "not set"
+        if pr.get("price_checked"):
+            price += f" ({pr['price_checked']})"
         problem = profile_problem(pr)
         print(f"{pr['id']:<16} {pr.get('kind', '?'):<6} {str(model):<26} {key:<24} {price:<20} {'ready' if not problem else problem}")
     return 0

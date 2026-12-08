@@ -496,3 +496,27 @@ def test_record_says_what_kind_of_model_produced_it(tmp_path, monkeypatch):
     rec = json.loads(next(runs.glob("*.json")).read_text())
     rec["model_kind"] = "api"
     assert regrade(rec, load_suite(SUITE)).model_kind == "api"
+
+
+def test_shipped_config_prices_are_sourced_and_never_contain_secrets():
+    cfg = json.loads((ROOT / "agent-eval.config.json").read_text())
+    ids = [p["id"] for p in cfg["profiles"]]
+    assert len(ids) == len(set(ids))                                   # unique ids
+    for p in cfg["profiles"]:
+        if p.get("kind") == "api" and p.get("price_in") not in (None, 0):
+            assert p.get("price_source", "").startswith("https://"), p["id"]   # a price without a source is a guess
+            assert p.get("price_checked"), p["id"]                             # and it must say when it was read
+            assert p["price_in"] > 0 and p["price_out"] > 0
+    raw = (ROOT / "agent-eval.config.json").read_text().lower()
+    assert "sk-" not in raw and "api_key=" not in raw
+    assert not any(p.get("model") == "deepseek-chat" for p in cfg["profiles"])  # retired name, not on the provider's price page
+
+
+def test_models_json_exposes_price_date_and_source():
+    from agent_eval.profiles import load_config
+    cfg = ROOT / "agent-eval.config.json"
+    rows = {r["id"]: r for r in json.loads(subprocess.run(
+        [sys.executable, "-m", "agent_eval.cli", "models", "--json", "--config", str(cfg), "--env-file", "/nonexistent"],
+        capture_output=True, text=True, env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"}, cwd=ROOT).stdout)}
+    assert rows["deepseek-flash"]["price_checked"] and rows["deepseek-flash"]["price_source"].startswith("https://")
+    assert rows["mock-reliable"]["price_checked"] is None

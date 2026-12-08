@@ -103,14 +103,15 @@ You can re-grade a saved run with corrected checks without spending another requ
 Comparing models (say a pricey one against a cheap one) is the point, so models are **profiles** in [`agent-eval.config.json`](agent-eval.config.json): which provider and model, and what it costs. The CLI and the dashboard both use them.
 
 ```json
-{ "id": "deepseek", "label": "DeepSeek (API)", "kind": "api", "provider": "deepseek",
-  "model": "deepseek-chat", "price_in": 0.0003, "price_out": 0.0011 }
+{ "id": "deepseek-flash", "label": "DeepSeek Flash (API)", "kind": "api", "provider": "deepseek",
+  "model": "deepseek-flash", "price_in": 0.0003, "price_out": 0.0012,
+  "price_checked": "2026-12-08", "price_source": "https://api-docs.deepseek.com/quick_start/pricing/" }
 ```
 
-- **Prices are yours to fill in.** They are USD per 1,000 tokens, they change, and the file ships with `null`. Without prices the cost shows as $0 and a cost limit cannot work, so the harness refuses to run a limited job on an unpriced model instead of silently ignoring the limit.
+- **Prices are USD per 1,000 tokens (the provider's per-million price divided by 1000) and they change.** The shipped profiles for Claude, DeepSeek, OpenAI and Gemini were read from each provider's own pricing page on 2026-12-08; every profile records `price_checked`, `price_source` and a `price_note`. Where a provider has several rates (peak and off-peak, long prompts, promotions) the higher one is used, so a cost cap errs on the safe side. Cache and batch discounts are not applied. The dashboard shows the check date and warns when a price is over 30 days old. Re-check before relying on a cost, and edit the file when a provider changes its prices. A profile with no price cannot enforce `--max-cost`: the harness refuses instead of silently ignoring the limit.
 - **Keys live in `.env`, never in the config.** Copy [`.env.example`](.env.example) to `.env` and fill in only the providers you use. `.env` is git-ignored; the template contains no secrets. Real environment variables win over `.env`.
 - **See what is registered:** `agent-eval models` lists every profile and whether its key is set. It prints the variable name and "set" or "missing", never the value. The dashboard shows the same.
-- **Run a profile:** `agent-eval run examples/support_desk/suite.py --profile deepseek --max-cost 0.50`
+- **Run a profile:** `agent-eval run examples/support_desk/suite.py --profile deepseek-flash --max-cost 0.50`
 
 **Budget.** `--max-cost USD` is a hard cap. Once the running total reaches it no new trial starts, and the run is saved as partial (flagged in the record and the dashboard). A trial already in flight still finishes, so the overshoot is at most one trial per worker. It needs a known cost: API profiles need prices, Claude Code reports its own cost, Codex and generic command agents report none, so a cap is refused for them.
 
@@ -265,14 +266,14 @@ The repo's own workflow runs the tests, both example suites against their baseli
 - Graders check text and tool use, not meaning. An LLM judge helps but is noisy.
 - The approval gate is exercised with scripted approvers. A live human-in-the-loop UI is not included.
 - The pre-run cost estimate is a floor: it uses token counts from earlier runs (often from offline mock models), and real models usually use more.
-- Budgets are as good as the prices you enter. A wrong price gives a wrong cap.
+- Budgets are as good as the prices in the config. Providers change prices and model names (DeepSeek's older `deepseek-chat` name, for instance, is no longer on its price page), so re-check them. One DeepSeek caveat: its pricing table cells are not labelled per column, so the Flash/Pro assignment was inferred from their order.
 - Simulated mock models have simulated costs. Never compare them with a real model's cost.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 54 tests, no network or API keys needed
+pytest                                # 56 tests, no network or API keys needed
 cd dashboard && npm install && npm run typecheck && npm run build
 ```
 

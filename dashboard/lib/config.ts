@@ -30,6 +30,9 @@ export type ProfileView = {
   price_out: number | null;
   priced: boolean;
   problem: string | null;
+  price_checked: string | null; // when the price was read from price_source (YYYY-MM-DD)
+  price_source: string | null;
+  price_note: string | null;
 };
 
 export async function listSuites(): Promise<SuiteCfg[]> {

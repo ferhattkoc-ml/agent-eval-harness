@@ -11,6 +11,7 @@ export type RunFormText = {
   needBudget: string; estimate: string; estimateUnknown: string; estimateNote: string; start: string; starting: string; readOnly: string;
   keySet: string; keyMissing: string; noKey: string; priceNotSet: string; ready: string; notReady: string; perK: string; pickModel: string;
   kindMock: string; kindApi: string; kindAgent: string; problemKey: string; problemModel: string;
+  priceChecked: string; priceStale: string; priceNote: string; priceSource: string;
 };
 
 type Props = { suites: { id: string; label: string }[]; profiles: ProfileView[]; text: RunFormText; readOnly: boolean };
@@ -116,6 +117,23 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
                       ) : null
                     ) : null}
                   </span>
+                  {p.price_checked ? (
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
+                      {text.priceChecked} {p.price_checked}
+                      {Date.now() - Date.parse(p.price_checked) > 30 * 86400000 ? <Badge kind="warn">{text.priceStale}</Badge> : null}
+                      {p.price_source ? (
+                        <a href={p.price_source} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
+                          {text.priceSource}
+                        </a>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  {p.price_note ? (
+                    <details className="mt-1 text-[11px] text-subtle">
+                      <summary className="cursor-pointer underline-offset-2 hover:text-fg hover:underline">{text.priceNote}</summary>
+                      <span className="mt-1 block">{p.price_note}</span>
+                    </details>
+                  ) : null}
                   {p.problem ? <span className="mt-1 block text-xs text-fail">{problemText(p)}</span> : null}
                 </span>
               </label>

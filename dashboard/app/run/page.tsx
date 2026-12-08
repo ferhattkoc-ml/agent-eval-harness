@@ -42,6 +42,7 @@ export default async function RunPage() {
               start: r.start, starting: r.starting, readOnly: r.readOnly, keySet: r.keySet, keyMissing: r.keyMissing, noKey: r.noKey,
               priceNotSet: r.priceNotSet, ready: r.ready, notReady: r.notReady, perK: r.perM, pickModel: r.pickModel,
               kindMock: r.kinds.mock, kindApi: r.kinds.api, kindAgent: r.kinds.agent, problemKey: r.problemKey, problemModel: r.problemModel,
+              priceChecked: r.priceChecked, priceStale: r.priceStale, priceNote: r.priceNote, priceSource: r.priceSource,
             }}
           />
         </Card>

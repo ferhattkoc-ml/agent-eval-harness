@@ -16,6 +16,7 @@ from .cli_agents import make_agent_factory
 from .envfile import load_env
 from .judges import llm_judge
 from .profiles import DEFAULT_CONFIG, find_profile, key_env_for, load_config, profile_problem
+from .notify import send_webhook
 from .providers import make_llm_factory
 from .report import junit_xml, markdown_report, text_report
 from .runner import compare, compare_json, full_json, regrade, run_suite
@@ -163,9 +164,11 @@ def _run_one(args: argparse.Namespace) -> int:
         })
 
     code = 0
+    notes: list[str] = []
     if args.baseline:
         problems = compare(result, args.baseline, args.tolerance)
         if problems:
+            notes += problems
             print("\nREGRESSION vs baseline:")
             for p in problems:
                 print(f"  - {p}")
@@ -174,7 +177,12 @@ def _run_one(args: argparse.Namespace) -> int:
             print("\nno regression vs baseline")
     if args.min_pass_rate is not None and result.mean_pass_rate < args.min_pass_rate:
         print(f"\nmean pass rate {result.mean_pass_rate:.1%} is below {args.min_pass_rate:.1%}")
+        notes.append(f"mean pass rate {result.mean_pass_rate:.1%} is below {args.min_pass_rate:.1%}")
         code = 1
+    if args.webhook_env and (code != 0 or args.notify == "always"):
+        head = f"agent-eval {'REGRESSION' if code else 'ok'}: {result.suite}, pass rate {result.mean_pass_rate:.1%}, {result.reliable_cases}/{len(result.cases)} cases reliable"
+        err = send_webhook(args.webhook_env, "\n".join([head, *[f"- {n}" for n in notes[:10]]]))
+        print(f"\nnotification: {err or 'sent'}")
     return code
 
 
@@ -405,6 +413,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--markdown", help="write a markdown report here")
     run.add_argument("--junit", help="write a JUnit XML report here")
     run.add_argument("--github-summary", action="store_true", help="append the markdown report to $GITHUB_STEP_SUMMARY")
+    run.add_argument("--webhook-env", metavar="VAR", help="name of an environment variable holding a Slack/Discord webhook URL; a message is sent when the run fails the baseline or --min-pass-rate")
+    run.add_argument("--notify", choices=["failure", "always"], default="failure", help="with --webhook-env: message only on failure (default) or after every run")
     run.add_argument("--min-pass-rate", type=float, default=None, help="exit 1 if mean pass rate is below this")
     run.set_defaults(fn=_cmd_run)
 

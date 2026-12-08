@@ -1,0 +1,44 @@
+name: scheduled-eval
+# Runs every day and can be started by hand. The offline gate always runs. A real-model run happens only if you
+# add an API key as a repository secret, and it stops at the budget below, so it cannot run up a bill.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Offline regression gate (all example suites)
+        env:
+          EVAL_WEBHOOK_URL: ${{ secrets.EVAL_WEBHOOK_URL }}
+        run: |
+          for s in support_desk hr_leave incident_ops; do
+            agent-eval run examples/$s/suite.py --trials 5 --baseline examples/$s/baseline.json --github-summary --webhook-env EVAL_WEBHOOK_URL
+          done
+  real-model:
+    if: ${{ vars.EVAL_REAL_PROFILE != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Real model, capped
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          EVAL_WEBHOOK_URL: ${{ secrets.EVAL_WEBHOOK_URL }}
+        # Set the repository variable EVAL_REAL_PROFILE to a profile id from agent-eval.config.json (for example claude-haiku).
+        run: agent-eval run examples/support_desk/suite.py --profile ${{ vars.EVAL_REAL_PROFILE }} --trials 3 --workers 4 --max-cost 0.50 --min-pass-rate 0.75 --github-summary --webhook-env EVAL_WEBHOOK_URL --save-run runs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-model-run
+          path: runs/

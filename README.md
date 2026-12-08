@@ -201,6 +201,15 @@ llm = callable_llm(lambda messages, tools: LLMResponse(content="hi"))
 - **all-k**: every trial passed. This is the reliability number, and the one that matters for unattended agents.
 - **flaky**: passed sometimes and failed sometimes. Often more dangerous than a case that always fails, because it survives a single check.
 
+### Scheduled monitoring
+
+A model provider can change a model under you, so a suite that passed last month can fail today. Two ways to watch for that:
+
+- **GitHub Actions.** `.github/workflows/scheduled.yml` runs the offline gate every day. To also run a real model, set the repository variable `EVAL_REAL_PROFILE` (for example `claude-haiku`) and add the provider key as a secret; that run is capped at 0.50 USD and fails below 75% pass rate.
+- **Anywhere else** (cron, launchd): `agent-eval run suite.py --profile NAME --max-cost 0.50 --baseline baseline.json --webhook-env EVAL_WEBHOOK_URL`.
+
+`--webhook-env` names an environment variable that holds a Slack or Discord webhook URL (a variable, because URLs are secrets and arguments end up in shell history). A message is sent when the run regresses against the baseline or falls under `--min-pass-rate`; add `--notify always` to hear about every run. A failed notification never changes the exit code.
+
 ## Dashboard
 
 A Next.js app that reads the run records and can also **start runs**. Overview and trend, per-category breakdown, tool usage and approval-gate counts, failure reasons, flaky cases, per-case history, step-by-step traces, side-by-side trace comparison between two runs, and CSV/JSON export. Turkish and English, light and dark.
@@ -247,6 +256,8 @@ agent-eval run SUITE [--trials N] [--seed S] [--only ID ...] [--tag T ...] [--wo
                      [--save results.json] [--save-run runs/] [--label NAME]
                      [--baseline results.json] [--tolerance 0.1] [--min-pass-rate 0.9]
                      [--markdown report.md] [--junit report.xml] [--github-summary] [--demo]
+                     [--approver approve|deny|human]    # human: risky tool calls wait for the dashboard
+                     [--webhook-env VAR [--notify failure|always]]
 agent-eval models [--json]                         # profiles and which keys are set (never the values)
 agent-eval regrade RECORD.json SUITE [--out FILE]   # re-grade saved traces, no model calls
 agent-eval diff BASELINE.json CANDIDATE.json        # exit 1 on regression

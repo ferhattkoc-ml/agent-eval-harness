@@ -588,3 +588,30 @@ def test_codex_shell_commands_become_trace_events(tmp_path):
     assert names == ["shell", "file_change"]
     assert agent.extra_events[0].call.arguments["command"].endswith("'rm -rf x'")
     assert agent.extra_events[0].error == "exit 1"
+
+
+def test_webhook_fires_on_regression_and_stays_quiet_when_ok(tmp_path, monkeypatch):
+    import json, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from agent_eval.cli import main
+
+    got: list[dict] = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("HOOK_URL", f"http://127.0.0.1:{srv.server_port}/")
+    base = str(tmp_path / "base.json")
+    common = ["run", "examples/incident_ops/suite.py", "--trials", "3", "--webhook-env", "HOOK_URL"]
+    assert main([*common, "--save", base]) == 0 and got == []  # healthy run: no message
+    assert main([*common, "-o", "profile=sloppy", "--baseline", base]) == 1
+    srv.shutdown()
+    assert len(got) == 1 and "REGRESSION" in got[0]["text"] and got[0]["text"] == got[0]["content"]

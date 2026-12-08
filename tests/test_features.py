@@ -486,3 +486,13 @@ def test_models_json_has_status_and_no_secrets(tmp_path, monkeypatch, capsys):
     assert rows["needs-key"]["key_set"] is True and rows["needs-key"]["problem"] is None
     assert rows["no-model"]["problem"] == "model name is not set" and rows["mock"]["key_env"] is None
     assert "sk-do-not-leak" not in raw
+
+
+def test_record_says_what_kind_of_model_produced_it(tmp_path, monkeypatch):
+    runs = tmp_path / "runs"
+    main(["run", str(SUITE), "--trials", "1", "--only", "status_shipped", "--save-run", str(runs)])
+    assert json.loads(next(runs.glob("*.json")).read_text())["model_kind"] == "builtin"   # simulated cost: not comparable with real models
+    from agent_eval.runner import full_json, regrade
+    rec = json.loads(next(runs.glob("*.json")).read_text())
+    rec["model_kind"] = "api"
+    assert regrade(rec, load_suite(SUITE)).model_kind == "api"

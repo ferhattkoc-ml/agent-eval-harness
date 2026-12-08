@@ -86,6 +86,7 @@ class RunResult:
     label: str = ""
     demo: bool = False  # sample data: `agent-eval clean --demo` removes it
     stopped_early: str | None = None  # "budget" or "cancelled" when the run did not finish
+    model_kind: str = "builtin"  # "builtin" (the suite's own, e.g. an offline mock), "api" or "agent"; costs of builtin models are simulated
     planned_trials: int = 0
 
     @property
@@ -250,6 +251,7 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     base["label"] = result.label
     base["demo"] = result.demo
     base["stopped_early"] = result.stopped_early
+    base["model_kind"] = result.model_kind
     base["planned_trials"] = result.planned_trials
     base["completed_trials"] = sum(len(c.trials) for c in result.cases)
     base["total_cost"] = round(result.total_cost, 6)
@@ -317,4 +319,4 @@ def regrade(record: dict[str, Any], suite: Suite) -> RunResult:
             cr.trials.append(Trial(seed=t.get("seed", 0), passed=all(c.passed for c in checks), checks=checks, trace=trace))
         results.append(cr)
     return RunResult(suite=record["suite"], trials_per_case=record.get("trials_per_case", 1), cases=results,
-                     created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)))
+                     created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)), model_kind=record.get("model_kind", "builtin"))

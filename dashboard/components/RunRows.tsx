@@ -28,6 +28,11 @@ export default function RunRows({ runs, t, actions }: { runs: Run[]; t: Dict; ac
                   {r.label || r.suite}
                 </Link>
                 <span className="ml-2 font-mono text-xs text-subtle">{r.suite}</span>
+                {r.stopped_early ? (
+                  <span className="ml-2">
+                    <Chip>{r.stopped_early === "budget" ? t.partial.budget : t.partial.cancelled}</Chip>
+                  </span>
+                ) : null}
                 {r.demo ? (
                   <span className="ml-2">
                     <Chip>{t.runs.demoBadge}</Chip>

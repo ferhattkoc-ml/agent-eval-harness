@@ -113,6 +113,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if args.progress:
             _write_progress(args.progress, {"state": "failed", "error": f"{type(exc).__name__}: {exc}", "started_at": started, "updated_at": time.time()})
         raise
+    result.model_kind = "api" if args.provider else "agent" if args.agent else "builtin"
     print(text_report(result))
     saved_record = None
     if result.stopped_early:

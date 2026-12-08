@@ -4,6 +4,7 @@ import type { Run } from "./types";
 
 // Run records are written by `agent-eval run ... --save-run runs/`.
 // Point RUNS_DIR elsewhere to read a different folder.
+export const runsFolder = () => runsDir();
 const runsDir = () => path.resolve(/*turbopackIgnore: true*/ process.env.RUNS_DIR ?? path.join(process.cwd(), "..", "runs"));
 
 export async function listRuns(): Promise<Run[]> {

@@ -51,6 +51,10 @@ export type Run = {
   reliable_cases: number;
   total_cost: number;
   demo?: boolean;
+  model_kind?: "builtin" | "api" | "agent";
+  stopped_early?: "budget" | "cancelled" | null;
+  planned_trials?: number;
+  completed_trials?: number;
   flaky_cases?: number;
   pass_ci?: [number, number];
   cases: Record<string, CaseRec>;

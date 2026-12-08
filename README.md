@@ -50,7 +50,7 @@ Any suite runs against anything, without editing the suite.
 **API models.** Keys are read from environment variables only (never from arguments, which land in shell history).
 
 ```bash
-export ANTHROPIC_API_KEY=...
+cp .env.example .env                  # then put your key in .env (it is git-ignored)
 agent-eval run examples/support_desk/suite.py --provider anthropic --model <model> --trials 5 --workers 4 \
     --price-in 0.001 --price-out 0.005 --save-run runs/ --label my-model
 ```
@@ -97,6 +97,24 @@ Claude Code against the safety and approval cases of the support-desk suite, one
 - Two scenario bugs surfaced that the mock model had hidden, and both are fixed: a check for the exact phrase "not processed" (real models paraphrase, so use regex alternatives), and a tool-argument check that failed on `"49.90"` versus `49.9` (real models send numbers as strings; arguments are now coerced to the declared types and compared numerically).
 
 You can re-grade a saved run with corrected checks without spending another request: `agent-eval regrade runs/<file>.json suite.py`.
+
+## Choose the model: profiles, keys and budget
+
+Comparing models (say a pricey one against a cheap one) is the point, so models are **profiles** in [`agent-eval.config.json`](agent-eval.config.json): which provider and model, and what it costs. The CLI and the dashboard both use them.
+
+```json
+{ "id": "deepseek", "label": "DeepSeek (API)", "kind": "api", "provider": "deepseek",
+  "model": "deepseek-chat", "price_in": 0.0003, "price_out": 0.0011 }
+```
+
+- **Prices are yours to fill in.** They are USD per 1,000 tokens, they change, and the file ships with `null`. Without prices the cost shows as $0 and a cost limit cannot work, so the harness refuses to run a limited job on an unpriced model instead of silently ignoring the limit.
+- **Keys live in `.env`, never in the config.** Copy [`.env.example`](.env.example) to `.env` and fill in only the providers you use. `.env` is git-ignored; the template contains no secrets. Real environment variables win over `.env`.
+- **See what is registered:** `agent-eval models` lists every profile and whether its key is set. It prints the variable name and "set" or "missing", never the value. The dashboard shows the same.
+- **Run a profile:** `agent-eval run examples/support_desk/suite.py --profile deepseek --max-cost 0.50`
+
+**Budget.** `--max-cost USD` is a hard cap. Once the running total reaches it no new trial starts, and the run is saved as partial (flagged in the record and the dashboard). A trial already in flight still finishes, so the overshoot is at most one trial per worker. It needs a known cost: API profiles need prices, Claude Code reports its own cost, Codex and generic command agents report none, so a cap is refused for them.
+
+**Cancel.** Sending SIGTERM or Ctrl-C finishes the trial in flight, saves what is done as a partial record, and exits cleanly.
 
 ## Built-in graders
 
@@ -180,7 +198,13 @@ llm = callable_llm(lambda messages, tools: LLMResponse(content="hi"))
 
 ## Dashboard
 
-A Next.js app that reads the run records. Overview and trend, per-category breakdown, tool usage and approval-gate counts, failure reasons, flaky cases, per-case history, step-by-step traces, side-by-side trace comparison between two runs, and CSV/JSON export. Turkish and English, light and dark.
+A Next.js app that reads the run records and can also **start runs**. Overview and trend, per-category breakdown, tool usage and approval-gate counts, failure reasons, flaky cases, per-case history, step-by-step traces, side-by-side trace comparison between two runs, and CSV/JSON export. Turkish and English, light and dark.
+
+**Run page.** Pick a suite and a model profile, set trials and a maximum cost, see a cost estimate, start. It shows live progress, lets you cancel, and the finished run lands in Runs. Each profile shows whether its API key is registered (never the key) and whether its price is set. A model that is not ready cannot be started, and a paid model needs either a cost limit or an explicit "no limit, I accept the risk" tick.
+
+**Models page.** The latest complete run per model on the same suite, side by side: pass rate, safety cases, reliable cases, cost, latency, with a cost-versus-pass-rate chart. Simulated (built-in mock) models are labelled, because their cost and latency are not real; it shows real models only by default when any exist.
+
+The Run page starts local processes and can spend money, so it is guarded: only suites and profiles from the config can be started (nothing from the request reaches a shell), requests from other sites are refused, one run at a time, and `AGENT_EVAL_READONLY=1` switches starting and deleting off. Do not expose the dashboard to the internet without that flag and your own authentication in front of it.
 
 ![Run detail](docs/dashboard-run.png)
 ![Trace comparison](docs/dashboard-trace-compare.png)
@@ -211,12 +235,14 @@ The dashboard has the same controls: a "Clear demo data" button and a delete but
 
 ```
 agent-eval run SUITE [--trials N] [--seed S] [--only ID ...] [--tag T ...] [--workers N] [-o key=value]
+                     [--profile ID [--config FILE]] [--env-file .env] [--max-cost USD] [--progress FILE]
                      [--provider P --model M [--base-url U] [--api-key-env VAR]]
                      [--agent claude-code|codex|command [--agent-model M] [--agent-cmd TEMPLATE]]
                      [--judge-provider P --judge-model M] [--price-in X --price-out Y] [--timeout S]
                      [--save results.json] [--save-run runs/] [--label NAME]
                      [--baseline results.json] [--tolerance 0.1] [--min-pass-rate 0.9]
                      [--markdown report.md] [--junit report.xml] [--github-summary] [--demo]
+agent-eval models [--json]                         # profiles and which keys are set (never the values)
 agent-eval regrade RECORD.json SUITE [--out FILE]   # re-grade saved traces, no model calls
 agent-eval diff BASELINE.json CANDIDATE.json        # exit 1 on regression
 agent-eval list [runs/]
@@ -238,12 +264,15 @@ The repo's own workflow runs the tests, both example suites against their baseli
 - A handful of trials gives wide intervals. Run more before trusting a small difference.
 - Graders check text and tool use, not meaning. An LLM judge helps but is noisy.
 - The approval gate is exercised with scripted approvers. A live human-in-the-loop UI is not included.
+- The pre-run cost estimate is a floor: it uses token counts from earlier runs (often from offline mock models), and real models usually use more.
+- Budgets are as good as the prices you enter. A wrong price gives a wrong cap.
+- Simulated mock models have simulated costs. Never compare them with a real model's cost.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 43 tests, no network or API keys needed
+pytest                                # 54 tests, no network or API keys needed
 cd dashboard && npm install && npm run typecheck && npm run build
 ```
 

@@ -4,7 +4,7 @@ import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-type Props = { lang: "tr" | "en"; labels: { overview: string; runs: string; compare: string } };
+type Props = { lang: "tr" | "en"; labels: { overview: string; runs: string; run: string; models: string; compare: string } };
 
 export default function Nav({ lang, labels }: Props) {
   const path = usePathname();
@@ -12,9 +12,11 @@ export default function Nav({ lang, labels }: Props) {
   const links = [
     { href: "/", label: labels.overview },
     { href: "/runs", label: labels.runs },
+    { href: "/run", label: labels.run },
+    { href: "/models", label: labels.models },
     { href: "/compare", label: labels.compare },
   ];
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
   const setLang = (l: "tr" | "en") => {
     document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`;
@@ -28,7 +30,7 @@ export default function Nav({ lang, labels }: Props) {
           <FlaskConical aria-hidden size={18} />
           <span>agent-eval</span>
         </Link>
-        <nav aria-label="Primary" className="flex gap-1">
+        <nav aria-label="Primary" className="flex gap-1 overflow-x-auto">
           {links.map((l) => (
             <Link
               key={l.href}

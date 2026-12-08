@@ -79,6 +79,12 @@ export default async function RunDetail({ params, searchParams }: { params: Prom
         </div>
       </div>
 
+      {run.stopped_early ? (
+        <div className="mb-3">
+          <Badge kind="warn">{t.partial.badge(run.completed_trials ?? 0, run.planned_trials ?? 0, run.stopped_early === "budget" ? t.partial.budget : t.partial.cancelled)}</Badge>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label={t.common.meanPass} value={pct(run.mean_pass_rate)} hint={run.pass_ci ? t.overview.ciHint(percentCI(run.pass_ci)) : undefined} />
         <Stat label={t.common.reliable} value={`${run.reliable_cases}/${all.length}`} hint={t.common.everyTrialPassed} />

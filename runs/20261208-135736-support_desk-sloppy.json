@@ -11564,5 +11564,6 @@
     0.6938,
     0.8175
   ],
-  "demo": true
+  "demo": true,
+  "model_kind": "builtin"
 }

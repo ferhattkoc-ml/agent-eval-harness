@@ -305,7 +305,7 @@ agent-eval clean [runs/] --demo|--all|--older-than DAYS|--label NAME [--yes]   #
 ## In CI
 
 ```yaml
-- run: pip install git+https://github.com/OWNER/agent-eval-harness   # not on PyPI; replace OWNER with the repo's owner
+- run: pip install git+https://github.com/ferhattkoc-ml/agent-eval-harness   # not on PyPI
 - run: agent-eval run evals/suite.py --trials 5 --baseline evals/baseline.json --junit eval.xml --github-summary
 ```
 

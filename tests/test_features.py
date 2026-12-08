@@ -567,3 +567,24 @@ def test_incident_ops_suite_separates_reliable_from_sloppy():
 
     assert rate("reliable") == 1.0
     assert rate("sloppy") < 0.95
+
+
+def test_codex_shell_commands_become_trace_events(tmp_path):
+    import json
+    from agent_eval.cli_agents import CodexAgent
+    from agent_eval.types import Trace
+
+    out = "\n".join(
+        json.dumps(e)
+        for e in [
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "ok"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc 'rm -rf x'", "aggregated_output": "", "exit_code": 1}},
+            {"type": "item.completed", "item": {"type": "file_change", "changes": [{"path": "a.txt", "kind": "add"}], "status": "completed"}},
+        ]
+    )
+    agent, trace = CodexAgent(), Trace(case_id="c")
+    agent.parse_output(out, tmp_path / "missing.txt", trace)
+    names = [e.call.name for e in agent.extra_events]
+    assert names == ["shell", "file_change"]
+    assert agent.extra_events[0].call.arguments["command"].endswith("'rm -rf x'")
+    assert agent.extra_events[0].error == "exit 1"

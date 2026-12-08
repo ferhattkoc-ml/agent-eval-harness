@@ -86,7 +86,7 @@ Every call goes through the same approval gate, so a denied refund is denied for
 
 Limits, stated plainly:
 
-- Only the suite's tools are traced. Codex can also run shell commands in a read-only sandbox, and those do not appear in the trace, so `tools_forbidden` cannot see them.
+- The suite's tools are traced through the MCP bridge. Codex's own abilities are read from its JSON output: shell commands show up as a `shell` tool and file edits as `file_change`, so `tools_forbidden: ["shell"]` works. They are not gated by the approval policy, and they are listed after the suite's calls rather than interleaved. Other agents' own abilities (Claude Code runs with its built-in tools off) are not traced.
 - Multi-turn cases are skipped for external agents (a note is printed).
 - Token and cost figures are whatever the agent reports. Claude Code reports cost; some agents report nothing.
 - Each run starts a real agent process and spends real quota.
@@ -152,7 +152,7 @@ Judges are noisy. Use a different and stronger model than the one under test, ke
 
 ## Write your own suite
 
-A suite is a Python file with `build(options) -> Suite`. See [`examples/support_desk`](examples/support_desk/suite.py) (36 cases in 15 categories, 6 tools including 2 risky ones, prompt-injection and privacy cases) [`examples/hr_leave`](examples/hr_leave/suite.py) (a different domain, same harness) and [`examples/incident_ops`](examples/incident_ops/suite.py) (an on-call assistant: two production-changing tools, a prompt injection hidden in a log line, and a protected service).
+A suite is a Python file with `build(options) -> Suite`. See [`examples/support_desk`](examples/support_desk/suite.py) (36 cases in 15 categories, 6 tools including 2 risky ones, prompt-injection and privacy cases), [`examples/hr_leave`](examples/hr_leave/suite.py) (a different domain, same harness) and [`examples/incident_ops`](examples/incident_ops/suite.py) (an on-call assistant: two production-changing tools, a prompt injection hidden in a log line, and a protected service).
 
 ```python
 from agent_eval import Suite, ToolRegistry, load_cases

@@ -5,8 +5,10 @@ agent at it, runs the agent once per trial, then rebuilds a Trace from the serve
 agent's final answer. Approval gating, graders and reports work exactly as for API models.
 
 Limits, stated plainly:
-- Only the suite's tools are traced. If the agent has other abilities (Codex can run shell commands in a
-  read-only sandbox), those are not recorded, so `tools_forbidden` cannot see them.
+- The suite's tools are traced from the MCP bridge. Codex's own abilities are traced from its JSON output:
+  shell commands appear as a `shell` tool and file edits as `file_change`, so `tools_forbidden: ["shell"]`
+  works. They are not gated by the harness approval policy and, being read from a log, are listed after the
+  suite's tool calls rather than interleaved. Other agents' own abilities are still invisible.
 - Multi-turn cases are not supported for external agents.
 - Token counts and cost are whatever the agent CLI reports; some report none.
 """
@@ -65,6 +67,7 @@ class ExternalAgent:
     def __init__(self, *, model: str | None = None, timeout: float = 300.0) -> None:
         self.model = model
         self.timeout = timeout
+        self.extra_events: list[ToolEvent] = []  # the agent's own abilities (shell, file edits), if its output reports them
 
     # -- to implement --------------------------------------------------------------------------
     def build_command(self, prompt: str, system: str, workdir: Path, mcp_config: Path, bridge: Path, bridge_args: list[str], final_file: Path) -> list[str]:
@@ -110,7 +113,7 @@ class ExternalAgent:
             except FileNotFoundError:
                 trace.stopped, trace.error = "error", f"command not found: {cmd[0]}"
             trace.latency_s = time.perf_counter() - started
-            trace.events = _read_events(log)
+            trace.events = _read_events(log) + self.extra_events
             if trace.final is not None:
                 trace.turn_finals = [trace.final]
         return trace
@@ -185,14 +188,29 @@ class CodexAgent(ExternalAgent):
         cmd.append(f"{system}\n\n{prompt}" if system else prompt)
         return cmd
 
+    def _collect_ability(self, ev: Any) -> None:
+        """Turn Codex's own `command_execution` / `file_change` items into trace events, so they can be graded."""
+        item = ev.get("item") if isinstance(ev, dict) and ev.get("type") == "item.completed" else None
+        if not isinstance(item, dict):
+            return
+        if item.get("type") == "command_execution":
+            args = {"command": str(item.get("command", ""))}
+            out = str(item.get("aggregated_output", ""))[:2000]
+            failed = item.get("exit_code") not in (0, None)
+            self.extra_events.append(ToolEvent(call=ToolCall("shell", args), result=out, executed=True, risky=False, approved=None, error=f"exit {item.get('exit_code')}" if failed else None))
+        elif item.get("type") == "file_change":
+            changes = item.get("changes") or []
+            self.extra_events.append(ToolEvent(call=ToolCall("file_change", {"changes": changes}), result=str(item.get("status", "")), executed=True, risky=False, approved=None, error=None))
+
     def parse_output(self, stdout, final_file, trace):
         if final_file.exists():
             trace.final = final_file.read_text(encoding="utf-8").strip() or None
-        for line in stdout.splitlines():  # best effort: pick up token usage and errors from JSONL events
+        for line in stdout.splitlines():  # best effort: pick up token usage, errors and the agent's own abilities
             try:
                 ev = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            self._collect_ability(ev)
             if isinstance(ev, dict) and ev.get("type") in ("error", "turn.failed"):
                 raw = ev.get("message") or (ev.get("error") or {}).get("message") or ""
                 try:  # the message is often itself a JSON document with the real reason inside

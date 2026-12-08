@@ -83,6 +83,7 @@ class RunResult:
     cases: list[CaseResult]
     created_at: float = field(default_factory=time.time)
     label: str = ""
+    demo: bool = False  # sample data: `agent-eval clean --demo` removes it
 
     @property
     def mean_pass_rate(self) -> float:
@@ -180,6 +181,7 @@ def run_suite(
     label: str = "",
     workers: int = 1,
     tags: list[str] | None = None,
+    demo: bool = False,
 ) -> RunResult:
     """Run the suite. `workers > 1` runs trials in parallel (useful for slow real models)."""
     selected = [c for c in suite.cases if (not only or c.id in only) and (not tags or set(tags) & set(c.tags))]
@@ -193,7 +195,7 @@ def run_suite(
     results: dict[str, CaseResult] = {c.id: CaseResult(case_id=c.id) for c in selected}
     for (case, _), trial in zip(jobs, done):
         results[case.id].trials.append(trial)
-    return RunResult(suite=suite.name, trials_per_case=trials, cases=list(results.values()), label=label)
+    return RunResult(suite=suite.name, trials_per_case=trials, cases=list(results.values()), label=label, demo=demo)
 
 
 def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -202,6 +204,7 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     base = result.to_json()
     base["created_at"] = result.created_at
     base["label"] = result.label
+    base["demo"] = result.demo
     base["total_cost"] = round(result.total_cost, 6)
     base["reliable_cases"] = result.reliable_cases
     base["flaky_cases"] = result.flaky_cases
@@ -267,4 +270,4 @@ def regrade(record: dict[str, Any], suite: Suite) -> RunResult:
             cr.trials.append(Trial(seed=t.get("seed", 0), passed=all(c.passed for c in checks), checks=checks, trace=trace))
         results.append(cr)
     return RunResult(suite=record["suite"], trials_per_case=record.get("trials_per_case", 1), cases=results,
-                     created_at=record.get("created_at", time.time()), label=record.get("label", ""))
+                     created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)))

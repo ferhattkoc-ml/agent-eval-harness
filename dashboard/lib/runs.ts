@@ -31,3 +31,33 @@ export async function getRun(id: string): Promise<Run | null> {
   if (!/^[\w.-]+$/.test(id)) return null;
   return (await listRuns()).find((r) => r.id === id) ?? null;
 }
+
+/** Set AGENT_EVAL_READONLY=1 when the dashboard is exposed to others: it turns deleting off. */
+export const isReadOnly = () => process.env.AGENT_EVAL_READONLY === "1";
+
+async function isRunRecord(file: string): Promise<boolean> {
+  try {
+    const raw = JSON.parse(await fs.readFile(file, "utf-8"));
+    return Boolean(raw && raw.cases && typeof raw.created_at === "number");
+  } catch {
+    return false;
+  }
+}
+
+/** Delete one run record. Only files inside the runs folder that actually look like run records can be removed. */
+export async function deleteRun(id: string): Promise<boolean> {
+  if (!/^[\w.-]+$/.test(id)) return false;
+  const file = path.join(runsDir(), `${id}.json`);
+  if (path.dirname(file) !== runsDir() || !(await isRunRecord(file))) return false;
+  await fs.unlink(file);
+  return true;
+}
+
+/** Delete every record marked as sample data. The user's own runs are never touched. */
+export async function deleteDemoRuns(): Promise<number> {
+  let n = 0;
+  for (const r of await listRuns()) {
+    if (r.demo && (await deleteRun(r.id))) n += 1;
+  }
+  return n;
+}

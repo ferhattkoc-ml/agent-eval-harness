@@ -54,7 +54,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.price_in or args.price_out:
         suite.pricing = Pricing(args.price_in, args.price_out)
     result = run_suite(
-        suite, trials=args.trials, base_seed=args.seed, only=args.only, label=args.label, workers=args.workers, tags=args.tag
+        suite, trials=args.trials, base_seed=args.seed, only=args.only, label=args.label, workers=args.workers, tags=args.tag, demo=args.demo
     )
     print(text_report(result))
 
@@ -66,7 +66,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
             target.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(result.created_at))
             safe = re.sub(r"[^A-Za-z0-9._-]+", "-", suite.name).strip("-")
-            target = target / f"{stamp}-{safe}.json"
+            base = target / f"{stamp}-{safe}.json"
+            target, n = base, 1
+            while target.exists():  # never overwrite an existing record (two runs can start in the same second)
+                n += 1
+                target = base.with_name(f"{base.stem}-{n}.json")
         meta = {c.id: {"input": c.input, "expect": c.expect, "approver": c.approver, "tags": c.tags} for c in suite.cases}
         target.write_text(json.dumps(full_json(result, meta), indent=2) + "\n", encoding="utf-8")
         print(f"\nsaved run record: {target}")
@@ -105,6 +109,38 @@ def _cmd_regrade(args: argparse.Namespace) -> int:
     out = Path(args.out) if args.out else Path(args.record)
     out.write_text(json.dumps(full_json(result, meta), indent=2) + "\n", encoding="utf-8")
     print(f"\nwrote regraded record: {out}")
+    return 0
+
+
+def _cmd_clean(args: argparse.Namespace) -> int:
+    """Delete saved run records. Dry run unless --yes. Only files that look like run records are ever touched."""
+    if not (args.all or args.demo or args.label or args.older_than is not None):
+        raise SystemExit("choose what to remove: --demo, --all, --older-than DAYS, or --label NAME (selectors combine with OR)")
+    chosen: list[tuple[Path, dict]] = []
+    for f in sorted(Path(args.dir).glob("*.json")):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not (isinstance(rec, dict) and "cases" in rec and "created_at" in rec):
+            continue  # not a run record: leave it alone
+        age_days = (time.time() - rec["created_at"]) / 86400
+        if args.all or (args.demo and rec.get("demo")) or (args.label and rec.get("label") == args.label) or (
+            args.older_than is not None and age_days > args.older_than
+        ):
+            chosen.append((f, rec))
+    if not chosen:
+        print("nothing to remove")
+        return 0
+    for f, rec in chosen:
+        tag = " [demo]" if rec.get("demo") else ""
+        print(f"{'delete' if args.yes else 'would delete'}  {f.name}  ({rec.get('label') or rec.get('suite')}){tag}")
+    if not args.yes:
+        print(f"\ndry run: {len(chosen)} record(s) would be deleted. Add --yes to delete them.")
+        return 0
+    for f, _ in chosen:
+        f.unlink()
+    print(f"\ndeleted {len(chosen)} record(s)")
     return 0
 
 
@@ -172,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--tolerance", type=float, default=0.0, help="allowed pass-rate drop per case (0-1)")
     run.add_argument("--save-run", metavar="PATH", help="write the full run record (all traces) for the dashboard; a directory gets a timestamped file")
     run.add_argument("--label", default="", help="free-text label stored with the run (e.g. a model or commit name)")
+    run.add_argument("--demo", action="store_true", help="mark the saved run record as sample data (removable with `agent-eval clean --demo`)")
     run.add_argument("--markdown", help="write a markdown report here")
     run.add_argument("--junit", help="write a JUnit XML report here")
     run.add_argument("--github-summary", action="store_true", help="append the markdown report to $GITHUB_STEP_SUMMARY")
@@ -185,6 +222,15 @@ def main(argv: list[str] | None = None) -> int:
     rg.add_argument("--out", help="write here instead of overwriting the record")
     rg.add_argument("--label", default="")
     rg.set_defaults(fn=_cmd_regrade)
+
+    cl = sub.add_parser("clean", help="delete saved run records (dry run unless --yes)")
+    cl.add_argument("dir", nargs="?", default="runs")
+    cl.add_argument("--demo", action="store_true", help="records marked as sample data")
+    cl.add_argument("--all", action="store_true", help="every run record in the directory")
+    cl.add_argument("--older-than", type=float, metavar="DAYS", help="records older than this many days")
+    cl.add_argument("--label", help="records with exactly this label")
+    cl.add_argument("--yes", action="store_true", help="actually delete (default is a dry run)")
+    cl.set_defaults(fn=_cmd_clean)
 
     ls = sub.add_parser("list", help="list saved run records")
     ls.add_argument("dir", nargs="?", default="runs")

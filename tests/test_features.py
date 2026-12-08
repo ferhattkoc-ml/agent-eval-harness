@@ -294,3 +294,46 @@ def test_cli_regrade_writes_record(tmp_path):
     out = tmp_path / "re.json"
     assert main(["regrade", str(rec), str(SUITE), "--out", str(out), "--label", "regraded"]) == 0
     assert json.loads(out.read_text())["label"] == "regraded"
+
+
+def _make_runs(tmp_path):
+    runs = tmp_path / "runs"
+    main(["run", str(SUITE), "--trials", "1", "--only", "status_shipped", "--save-run", str(runs), "--label", "mine"])
+    main(["run", str(SUITE), "--trials", "1", "--only", "status_shipped", "--save-run", str(runs), "--label", "sample", "--demo"])
+    (runs / "notes.json").write_text('{"hello": "not a run record"}')
+    (runs / "readme.txt").write_text("keep me")
+    return runs
+
+
+def test_clean_is_a_dry_run_by_default_and_touches_only_run_records(tmp_path, capsys):
+    runs = _make_runs(tmp_path)
+    before = sorted(p.name for p in runs.iterdir())
+    assert main(["clean", str(runs), "--all"]) == 0
+    assert sorted(p.name for p in runs.iterdir()) == before          # dry run deleted nothing
+    assert "dry run" in capsys.readouterr().out
+    assert main(["clean", str(runs), "--all", "--yes"]) == 0
+    assert sorted(p.name for p in runs.iterdir()) == ["notes.json", "readme.txt"]   # non-records survive
+
+
+def test_clean_demo_keeps_the_users_own_runs(tmp_path):
+    runs = _make_runs(tmp_path)
+    assert main(["clean", str(runs), "--demo", "--yes"]) == 0
+    left = [json.loads(p.read_text()).get("label") for p in runs.glob("*.json") if "cases" in p.read_text()]
+    assert left == ["mine"]
+
+
+def test_clean_by_label_and_age_and_requires_a_selector(tmp_path):
+    runs = _make_runs(tmp_path)
+    with pytest.raises(SystemExit):
+        main(["clean", str(runs)])                                   # no selector: refuse
+    assert main(["clean", str(runs), "--older-than", "1", "--yes"]) == 0   # both are brand new
+    assert len([p for p in runs.glob("*.json") if "cases" in p.read_text()]) == 2
+    assert main(["clean", str(runs), "--label", "mine", "--yes"]) == 0
+    assert [json.loads(p.read_text()).get("label") for p in runs.glob("*.json") if "cases" in p.read_text()] == ["sample"]
+
+
+def test_save_run_never_overwrites_an_existing_record(tmp_path):
+    runs = tmp_path / "runs"
+    for _ in range(3):
+        main(["run", str(SUITE), "--trials", "1", "--only", "status_shipped", "--save-run", str(runs)])
+    assert len(list(runs.glob("*.json"))) == 3

@@ -1,13 +1,15 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Chip } from "./ui";
 import { money, pct, when } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import type { Run } from "@/lib/types";
 
-export default function RunRows({ runs, t }: { runs: Run[]; t: Dict }) {
+export default function RunRows({ runs, t, actions }: { runs: Run[]; t: Dict; actions?: (r: Run) => ReactNode }) {
   const th = t.overview.th;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
+      <table className="w-full min-w-[620px] text-sm">
         <thead className="border-y border-line bg-surface-2 text-left text-xs text-subtle">
           <tr>
             <th className="px-4 py-2 font-medium">{th.run}</th>
@@ -15,6 +17,7 @@ export default function RunRows({ runs, t }: { runs: Run[]; t: Dict }) {
             <th className="px-4 py-2 font-medium">{th.pass}</th>
             <th className="px-4 py-2 font-medium">{th.reliable}</th>
             <th className="px-4 py-2 font-medium">{th.cost}</th>
+            {actions ? <th className="px-4 py-2" /> : null}
           </tr>
         </thead>
         <tbody>
@@ -25,6 +28,11 @@ export default function RunRows({ runs, t }: { runs: Run[]; t: Dict }) {
                   {r.label || r.suite}
                 </Link>
                 <span className="ml-2 font-mono text-xs text-subtle">{r.suite}</span>
+                {r.demo ? (
+                  <span className="ml-2">
+                    <Chip>{t.runs.demoBadge}</Chip>
+                  </span>
+                ) : null}
               </td>
               <td className="num px-4 py-2 text-muted">{when(r.created_at, t.locale)}</td>
               <td className="num px-4 py-2 font-mono">{pct(r.mean_pass_rate)}</td>
@@ -32,6 +40,7 @@ export default function RunRows({ runs, t }: { runs: Run[]; t: Dict }) {
                 {r.reliable_cases}/{Object.keys(r.cases).length}
               </td>
               <td className="num px-4 py-2 font-mono text-muted">{money(r.total_cost)}</td>
+              {actions ? <td className="px-4 py-1 text-right">{actions(r)}</td> : null}
             </tr>
           ))}
         </tbody>

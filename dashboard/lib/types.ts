@@ -50,6 +50,7 @@ export type Run = {
   mean_pass_rate: number;
   reliable_cases: number;
   total_cost: number;
+  demo?: boolean;
   flaky_cases?: number;
   pass_ci?: [number, number];
   cases: Record<string, CaseRec>;

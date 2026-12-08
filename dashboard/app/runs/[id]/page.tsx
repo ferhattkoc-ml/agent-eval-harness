@@ -1,10 +1,11 @@
 import { Download } from "lucide-react";
+import DeleteButton from "@/components/DeleteButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, Chip, Meter, PageTitle, Stat } from "@/components/ui";
 import { money, ms, pct, when } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { getRun } from "@/lib/runs";
+import { getRun, isReadOnly } from "@/lib/runs";
 import { failureReasons, gateStats, inputText, percentCI, tagStats, toolStats } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +61,11 @@ export default async function RunDetail({ params, searchParams }: { params: Prom
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageTitle title={run.label || run.suite} sub={r.sub(run.suite, when(run.created_at, t.locale), run.trials_per_case)} />
-        <div className="flex gap-2">
+        <PageTitle title={run.label || run.suite} sub={`${r.sub(run.suite, when(run.created_at, t.locale), run.trials_per_case)}${run.demo ? " · " + t.runs.demoBadge : ""}`} />
+        <div className="flex flex-wrap items-center gap-2">
+          {isReadOnly() ? null : (
+            <DeleteButton body={{ id: run.id }} label={t.runs.delete} confirm={t.runs.confirm} yes={t.runs.delete} cancel={t.runs.cancel} failed={t.runs.failed} after="/runs" subtle />
+          )}
           {(["csv", "json"] as const).map((f) => (
             <a
               key={f}

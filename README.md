@@ -190,7 +190,22 @@ agent-eval run examples/support_desk/suite.py --save-run runs/ --label my-change
 cd dashboard && npm install && npm run dev      # http://localhost:3000
 ```
 
-It reads `../runs` by default; set `RUNS_DIR=/path` to read elsewhere. The JSON files are the source of truth, no database. Runs are only compared within the same suite. A case that exists in just one of two runs is shown as such and never counted as a regression. Status is always shown with an icon and a label, charts have a table view.
+It reads `../runs` by default; set `RUNS_DIR=/path` to read elsewhere. Set `AGENT_EVAL_READONLY=1` if you expose it to others: it turns deleting off. The JSON files are the source of truth, no database. Runs are only compared within the same suite. A case that exists in just one of two runs is shown as such and never counted as a regression. Status is always shown with an icon and a label, charts have a table view.
+
+## Sample data and cleaning up
+
+`runs/` ships with 8 sample records, all marked `demo`, so the dashboard has something to show on a fresh clone. Seven come from the offline mock models. One (`claude-code-real`) is a real Claude Code run, kept as an example of real output.
+
+Remove them whenever you like. Your own runs are never touched by the demo options.
+
+```bash
+agent-eval clean runs/ --demo            # dry run: lists what would be deleted
+agent-eval clean runs/ --demo --yes      # delete the sample records
+```
+
+The dashboard has the same controls: a "Clear demo data" button and a delete button per run, each asking for a second click before it deletes anything. Mark your own throwaway runs with `agent-eval run ... --demo` so they can be cleaned the same way.
+
+`clean` only ever deletes files that are valid run records (other JSON or text files in the folder are left alone) and does nothing without `--yes`. Selectors are `--demo`, `--all`, `--older-than DAYS` and `--label NAME`, combined with OR.
 
 ## CLI reference
 
@@ -201,10 +216,11 @@ agent-eval run SUITE [--trials N] [--seed S] [--only ID ...] [--tag T ...] [--wo
                      [--judge-provider P --judge-model M] [--price-in X --price-out Y] [--timeout S]
                      [--save results.json] [--save-run runs/] [--label NAME]
                      [--baseline results.json] [--tolerance 0.1] [--min-pass-rate 0.9]
-                     [--markdown report.md] [--junit report.xml] [--github-summary]
+                     [--markdown report.md] [--junit report.xml] [--github-summary] [--demo]
 agent-eval regrade RECORD.json SUITE [--out FILE]   # re-grade saved traces, no model calls
 agent-eval diff BASELINE.json CANDIDATE.json        # exit 1 on regression
 agent-eval list [runs/]
+agent-eval clean [runs/] --demo|--all|--older-than DAYS|--label NAME [--yes]   # dry run without --yes
 ```
 
 ## In CI
@@ -227,7 +243,7 @@ The repo's own workflow runs the tests, both example suites against their baseli
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 39 tests, no network or API keys needed
+pytest                                # 43 tests, no network or API keys needed
 cd dashboard && npm install && npm run typecheck && npm run build
 ```
 

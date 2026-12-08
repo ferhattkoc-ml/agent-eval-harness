@@ -20,7 +20,8 @@ export type JobView = {
   cost: number;
   current: string;
   error: string | null;
-  record: string | null; // run id once the record exists
+  record: string | null; // run id once the record exists (the last one when several models run in turn)
+  records: string[]; // run ids of every finished model in this job
   startedAt: number;
   updatedAt: number;
 };
@@ -51,7 +52,9 @@ async function view(meta: Meta): Promise<JobView> {
   if (state === "finishing") state = "running";
   // The process died without writing a final state (crash, killed machine): do not show it as running forever.
   if (state === "running" && !alive(meta.pid)) state = "failed";
-  const record = typeof prog?.record === "string" ? path.basename(prog.record).replace(/\.json$/, "") : null;
+  const runId = (f: string) => path.basename(f).replace(/\.json$/, "");
+  const record = typeof prog?.record === "string" ? runId(prog.record) : null;
+  const records = Array.isArray(prog?.records) ? (prog.records as unknown[]).filter((x): x is string => typeof x === "string").map(runId) : record ? [record] : [];
   let error = (prog?.error as string) ?? null;
   if (state === "failed" && !error) {
     const log = await fs.readFile(path.join(jobsDir(), `${meta.id}.log`), "utf-8").catch(() => "");
@@ -66,6 +69,7 @@ async function view(meta: Meta): Promise<JobView> {
     current: String(prog?.current ?? ""),
     error,
     record,
+    records,
     updatedAt: Number(prog?.updated_at ?? meta.startedAt),
   };
 }
@@ -84,7 +88,7 @@ export async function listJobs(limit = 8): Promise<JobView[]> {
 
 export type StartInput = {
   suite: string;
-  profile: string;
+  profiles: string[];
   trials: number;
   workers: number;
   maxCost: number | null;
@@ -103,17 +107,21 @@ export async function startJob(input: StartInput): Promise<JobView> {
   const suites = await listSuites();
   const suite = suites.find((s) => s.id === input.suite);
   if (!suite) throw new JobError("unknown suite");
-  const profile = (await listProfiles()).find((p) => p.id === input.profile);
-  if (!profile) throw new JobError("unknown profile");
-  if (profile.problem) throw new JobError(`this model is not ready: ${profile.problem}`);
+  if (input.profiles.length < 1 || input.profiles.length > 6 || new Set(input.profiles).size !== input.profiles.length) throw new JobError("pick 1 to 6 different models");
+  const all = await listProfiles();
+  const picked = input.profiles.map((id) => all.find((p) => p.id === id));
+  if (picked.some((p) => !p)) throw new JobError("unknown profile");
+  const profiles = picked as NonNullable<(typeof picked)[number]>[];
+  for (const p of profiles) if (p.problem) throw new JobError(`${p.label} is not ready: ${p.problem}`);
 
   if (!Number.isInteger(input.trials) || input.trials < 1 || input.trials > 100) throw new JobError("trials must be 1 to 100");
   if (!Number.isInteger(input.workers) || input.workers < 1 || input.workers > 8) throw new JobError("workers must be 1 to 8");
   if (input.maxCost !== null && !(Number.isFinite(input.maxCost) && input.maxCost > 0)) throw new JobError("maximum cost must be above 0");
-  if (profile.kind !== "mock") {
+  for (const profile of profiles) {
+    if (profile.kind === "mock") continue;
     if (input.maxCost === null && !input.acceptNoLimit) throw new JobError("set a maximum cost, or explicitly accept running without a limit");
-    if (input.maxCost !== null && profile.kind === "api" && !profile.priced) throw new JobError("a cost limit needs prices: fill price_in and price_out for this model in agent-eval.config.json");
-    if (input.maxCost !== null && profile.kind === "agent" && profile.agent !== "claude-code") throw new JobError("this agent does not report cost, so a cost limit cannot be enforced");
+    if (input.maxCost !== null && profile.kind === "api" && !profile.priced) throw new JobError(`a cost limit needs prices: fill price_in and price_out for ${profile.label} in agent-eval.config.json`);
+    if (input.maxCost !== null && profile.kind === "agent" && profile.agent !== "claude-code") throw new JobError(`${profile.label} does not report cost, so a cost limit cannot be enforced`);
   }
 
   const running = (await listJobs(20)).find((j) => j.state === "running");
@@ -121,13 +129,14 @@ export async function startJob(input: StartInput): Promise<JobView> {
 
   await fs.mkdir(jobsDir(), { recursive: true });
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const label = (input.label ?? "").replace(/[^\w .:+-]/g, "").slice(0, 60) || `${profile.label} · ${suite.id}`;
+  const label = (input.label ?? "").replace(/[^\w .:+-]/g, "").slice(0, 60) || (profiles.length === 1 ? `${profiles[0].label} · ${suite.id}` : `${profiles.length} models · ${suite.id}`);
   const progress = path.join(jobsDir(), `${id}.progress.json`);
   const args = [
     "-m", "agent_eval.cli", "run", path.resolve(repoRoot(), suite.path),
-    "--config", configPath(), "--profile", profile.id,
+    "--config", configPath(), "--profile", profiles.map((p) => p.id).join(","),
     "--trials", String(input.trials), "--workers", String(input.workers),
-    "--label", label, "--save-run", runsFolder(), "--progress", progress,
+    ...(profiles.length === 1 ? ["--label", label] : []), // with several models each record is labelled by its own profile
+    "--save-run", runsFolder(), "--progress", progress,
   ];
   if (input.maxCost !== null) args.push("--max-cost", String(input.maxCost));
 
@@ -137,7 +146,7 @@ export async function startJob(input: StartInput): Promise<JobView> {
   await log.close();
   if (!child.pid) throw new JobError("could not start the process", 500);
 
-  const meta: Meta = { id, suite: suite.id, profile: profile.id, label, trials: input.trials, workers: input.workers, maxCost: input.maxCost, startedAt: Date.now() / 1000, pid: child.pid };
+  const meta: Meta = { id, suite: suite.id, profile: profiles.map((p) => p.id).join(", "), label, trials: input.trials, workers: input.workers, maxCost: input.maxCost, startedAt: Date.now() / 1000, pid: child.pid };
   await fs.writeFile(path.join(jobsDir(), `${id}.json`), JSON.stringify(meta));
   return view(meta);
 }

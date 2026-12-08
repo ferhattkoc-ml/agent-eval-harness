@@ -62,7 +62,7 @@ def _apply_profile(args: argparse.Namespace, options: dict[str, str]) -> None:
     args.label = args.label or prof.get("label") or prof["id"]
 
 
-def _cmd_run(args: argparse.Namespace) -> int:
+def _run_one(args: argparse.Namespace) -> int:
     load_env(args.env_file)  # keys come from the environment or a local, git-ignored .env
     options = _parse_options(args.option)
     if args.profile:
@@ -101,7 +101,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
     started = time.time()
 
     def on_progress(p: dict) -> None:
-        if args.progress:
+        if getattr(args, "progress_hook", None):
+            args.progress_hook(p)
+        elif args.progress:
             _write_progress(args.progress, {**p, "state": "running" if p["running"] else "finishing", "started_at": started, "updated_at": time.time()})
 
     try:
@@ -114,6 +116,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             _write_progress(args.progress, {"state": "failed", "error": f"{type(exc).__name__}: {exc}", "started_at": started, "updated_at": time.time()})
         raise
     result.model_kind = "api" if args.provider else "agent" if args.agent else "builtin"
+    args.result_info = {"stopped": result.stopped_early, "done": sum(len(c.trials) for c in result.cases), "total": result.planned_trials, "cost": result.total_cost, "mean": result.mean_pass_rate}
     print(text_report(result))
     saved_record = None
     if result.stopped_early:
@@ -138,6 +141,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         target.write_text(json.dumps(full_json(result, meta), indent=2) + "\n", encoding="utf-8")
         print(f"\nsaved run record: {target}")
         saved_record = str(target)
+        args.result_info["record"] = saved_record
     if args.markdown:
         Path(args.markdown).write_text(markdown_report(result), encoding="utf-8")
     if args.junit:
@@ -166,6 +170,78 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"\nmean pass rate {result.mean_pass_rate:.1%} is below {args.min_pass_rate:.1%}")
         code = 1
     return code
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    """One run, or several in a row when --profile lists more than one (--profile a,b,c)."""
+    ids = [p.strip() for p in (args.profile or "").split(",") if p.strip()]
+    if len(ids) <= 1:
+        return _run_one(args)
+    if args.provider or args.agent or args.save or args.baseline or args.junit or args.markdown:
+        raise SystemExit("several profiles in one go cannot be combined with --provider/--agent/--save/--baseline/--junit/--markdown: run them one by one for that")
+    if len(set(ids)) != len(ids):
+        raise SystemExit("the same profile is listed twice")
+    load_env(args.env_file)
+    cfg = load_config(args.config)
+    for pid in ids:  # check everything before spending anything
+        if problem := profile_problem(find_profile(cfg, pid)):
+            raise SystemExit(f"profile '{pid}' cannot run: {problem}")
+    print(f"running {len(ids)} models in turn: {', '.join(ids)}  (the cost limit, if any, applies to each model separately)\n")
+    started = time.time()
+    records: list[str] = []
+    failures: list[str] = []
+    done_before = cost_before = 0
+    cancelled = False
+    between = threading.Event()  # a cancel that arrives between two runs
+
+    def on_signal(*_):
+        between.set()
+
+    def write(state: str, extra: dict | None = None) -> None:
+        if args.progress:
+            _write_progress(args.progress, {"state": state, "records": records, "started_at": started, "updated_at": time.time(), **(extra or {})})
+
+    for n, pid in enumerate(ids, 1):
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, on_signal)
+        if between.is_set():
+            cancelled = True
+            break
+        one = argparse.Namespace(**vars(args))
+        one.profile, one.progress = pid, None
+        if args.label:
+            one.label = f"{args.label} · {pid}"
+
+        def hook(p: dict, pid=pid, n=n) -> None:
+            write("running", {"done": int(done_before + p["done"]), "total": int(done_before + p["total"] * (len(ids) - n + 1)),
+                              "cost": cost_before + p["cost"], "current": f"{n}/{len(ids)} {pid} · {p.get('current', '')}".strip(" ·")})
+
+        one.progress_hook = hook
+        print(f"=== {n}/{len(ids)}: {pid} ===")
+        try:
+            code = _run_one(one)
+        except SystemExit as exc:
+            print(f"profile '{pid}' failed: {exc}")
+            failures.append(pid)
+            continue
+        except Exception as exc:
+            print(f"profile '{pid}' failed: {type(exc).__name__}: {exc}")
+            failures.append(pid)
+            continue
+        info = getattr(one, "result_info", {})
+        if info.get("record"):
+            records.append(info["record"])
+        done_before += info.get("done", 0)
+        cost_before += info.get("cost", 0.0)
+        if info.get("stopped") == "cancelled":
+            cancelled = True
+            break
+        print()
+    state = "cancelled" if cancelled else "failed" if failures and not records else "done"
+    write(state, {"done": int(done_before), "total": int(done_before) or 1, "cost": cost_before, "record": records[-1] if records else None,
+                  "error": f"failed: {', '.join(failures)}" if failures else None})
+    print(f"\n{len(records)} of {len(ids)} runs saved" + (f"; failed: {', '.join(failures)}" if failures else ""))
+    return 1 if failures else 0
 
 
 def _cmd_regrade(args: argparse.Namespace) -> int:
@@ -293,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--only", nargs="*", help="run only these case ids")
     run.add_argument("--tag", nargs="*", help="run only cases carrying any of these tags")
     run.add_argument("--workers", type=int, default=1, help="parallel trials (use for slow real models)")
-    run.add_argument("--profile", help="a named profile from the config file (model or agent, pricing): see `agent-eval models`")
+    run.add_argument("--profile", help="a named profile from the config file (see `agent-eval models`); a comma list (a,b,c) runs each in turn so the results can be compared")
     run.add_argument("--config", default=DEFAULT_CONFIG, help=f"profiles file (default {DEFAULT_CONFIG})")
     run.add_argument("--env-file", default=".env", help="load API keys from this file if it exists (default .env; never overrides real environment variables)")
     run.add_argument("--max-cost", type=float, default=None, metavar="USD", help="hard budget: stop starting new trials once this much has been spent; the partial run is saved")

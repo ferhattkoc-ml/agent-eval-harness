@@ -11,7 +11,7 @@ export async function GET() {
 }
 
 /**
- * POST /api/jobs  {suite, profile, trials, workers, maxCost|null, acceptNoLimit?, label?}
+ * POST /api/jobs  {suite, profile | profiles[], trials, workers, maxCost|null, acceptNoLimit?, label?}
  * Starts a run. This spends money for real models, so it is guarded, validated, and limited to one run at a time.
  */
 export async function POST(req: NextRequest) {
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   try {
     const job = await startJob({
       suite: String(b.suite ?? ""),
-      profile: String(b.profile ?? ""),
+      profiles: Array.isArray(b.profiles) ? b.profiles.map(String) : [String(b.profile ?? "")],
       trials: Number(b.trials),
       workers: Number(b.workers ?? 1),
       maxCost: b.maxCost === null || b.maxCost === undefined || b.maxCost === "" ? null : Number(b.maxCost),

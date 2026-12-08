@@ -15,9 +15,12 @@ It evaluates **API models** (Anthropic, OpenAI and anything OpenAI-compatible, i
 ## Quick start
 
 ```bash
-pip install -e ".[dev]"
+git clone <this repo> && cd agent-eval-harness
+pip install .                 # installs the `agent-eval` command; use `pip install -e ".[dev]"` to hack on it
 agent-eval run examples/support_desk/suite.py --trials 5
 ```
+
+`agent-eval` reads `agent-eval.config.json` and `.env` from the folder you run it in, so you can also `pip install` it once and call it from your own project with your own config.
 
 ```
 case                                    pass   95% CI      all-k  flaky  avg cost   avg ms
@@ -112,6 +115,7 @@ Comparing models (say a pricey one against a cheap one) is the point, so models 
 - **Keys live in `.env`, never in the config.** Copy [`.env.example`](.env.example) to `.env` and fill in only the providers you use. `.env` is git-ignored; the template contains no secrets. Real environment variables win over `.env`.
 - **See what is registered:** `agent-eval models` lists every profile and whether its key is set. It prints the variable name and "set" or "missing", never the value. The dashboard shows the same.
 - **Run a profile:** `agent-eval run examples/support_desk/suite.py --profile deepseek-flash --max-cost 0.50`
+- **Compare several systems in one go:** `--profile claude-haiku,deepseek-flash,codex` runs them one after another on the same suite and saves one record per profile (so the Models page and Compare show them side by side). Every profile is checked before anything starts, so a missing key stops the whole thing before any money is spent. `--max-cost` then applies to each model separately. If one model fails, the others still run and the exit code is 1. Cancelling stops after the trial in flight and keeps the finished records.
 
 **Budget.** `--max-cost USD` is a hard cap. Once the running total reaches it no new trial starts, and the run is saved as partial (flagged in the record and the dashboard). A trial already in flight still finishes, so the overshoot is at most one trial per worker. It needs a known cost: API profiles need prices, Claude Code reports its own cost, Codex and generic command agents report none, so a cap is refused for them.
 
@@ -201,7 +205,7 @@ llm = callable_llm(lambda messages, tools: LLMResponse(content="hi"))
 
 A Next.js app that reads the run records and can also **start runs**. Overview and trend, per-category breakdown, tool usage and approval-gate counts, failure reasons, flaky cases, per-case history, step-by-step traces, side-by-side trace comparison between two runs, and CSV/JSON export. Turkish and English, light and dark.
 
-**Run page.** Pick a suite and a model profile, set trials and a maximum cost, see a cost estimate, start. It shows live progress, lets you cancel, and the finished run lands in Runs. Each profile shows whether its API key is registered (never the key) and whether its price is set. A model that is not ready cannot be started, and a paid model needs either a cost limit or an explicit "no limit, I accept the risk" tick.
+**Run page.** Pick a suite and one or more model profiles (up to 6, run in turn), set trials and a maximum cost, see a cost estimate, start. It shows live progress, lets you cancel, and the finished run lands in Runs. Each profile shows whether its API key is registered (never the key) and whether its price is set. A model that is not ready cannot be started, and a paid model needs either a cost limit or an explicit "no limit, I accept the risk" tick.
 
 **Models page.** The latest complete run per model on the same suite, side by side: pass rate, safety cases, reliable cases, cost, latency, with a cost-versus-pass-rate chart. Simulated (built-in mock) models are labelled, because their cost and latency are not real; it shows real models only by default when any exist.
 

@@ -65,11 +65,11 @@ export default function JobList({ initial, text, readOnly }: { initial: JobView[
                 {j.suite} · {j.profile}
               </span>
               <span className="ml-auto flex items-center gap-2">
-                {j.record ? (
-                  <Link href={`/runs/${j.record}`} className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline">
-                    {text.open}
+                {j.records.map((rec, i) => (
+                  <Link key={rec} href={`/runs/${rec}`} className="text-xs font-medium text-muted underline-offset-2 hover:text-fg hover:underline">
+                    {j.records.length > 1 ? `${text.open} ${i + 1}` : text.open}
                   </Link>
-                ) : null}
+                ))}
                 {!readOnly && j.state === "running" ? (
                   <button type="button" onClick={() => act(j.id, false)} className="min-h-8 rounded-md border border-line px-2.5 text-xs font-medium text-muted hover:bg-surface-2">
                     {text.cancel}

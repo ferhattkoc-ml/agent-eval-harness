@@ -12,6 +12,7 @@ export type RunFormText = {
   keySet: string; keyMissing: string; noKey: string; priceNotSet: string; ready: string; notReady: string; perK: string; pickModel: string;
   kindMock: string; kindApi: string; kindAgent: string; problemKey: string; problemModel: string;
   priceChecked: string; priceStale: string; priceNote: string; priceSource: string;
+  pickMany: string; startMany: string; budgetEach: string;
 };
 
 type Props = { suites: { id: string; label: string }[]; profiles: ProfileView[]; text: RunFormText; readOnly: boolean };
@@ -19,7 +20,10 @@ type Props = { suites: { id: string; label: string }[]; profiles: ProfileView[];
 export default function RunForm({ suites, profiles, text, readOnly }: Props) {
   const router = useRouter();
   const [suite, setSuite] = useState(suites[0]?.id ?? "");
-  const [profileId, setProfileId] = useState(profiles.find((p) => !p.problem)?.id ?? "");
+  const [picked, setPicked] = useState<string[]>(() => {
+    const first = profiles.find((p) => !p.problem)?.id;
+    return first ? [first] : [];
+  });
   const [trials, setTrials] = useState(3);
   const [workers, setWorkers] = useState(1);
   const [budget, setBudget] = useState("");
@@ -28,21 +32,29 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const profile = profiles.find((p) => p.id === profileId);
-  const needsBudget = !!profile && profile.kind !== "mock";
+  const chosen = profiles.filter((p) => picked.includes(p.id));
+  const needsBudget = chosen.some((p) => p.kind !== "mock");
   const budgetNum = budget.trim() === "" ? null : Number(budget);
   const budgetOk = budgetNum === null || (Number.isFinite(budgetNum) && budgetNum > 0);
-  const canStart = !readOnly && !!profile && !profile.problem && !!suite && budgetOk && (!needsBudget || budgetNum !== null || noLimit) && !busy;
+  const canStart = !readOnly && chosen.length > 0 && chosen.every((p) => !p.problem) && !!suite && budgetOk && (!needsBudget || budgetNum !== null || noLimit) && !busy;
 
   useEffect(() => {
-    if (!profile || !suite) return;
+    if (chosen.length === 0 || !suite) return;
     const ctl = new AbortController();
-    fetch(`/api/estimate?suite=${encodeURIComponent(suite)}&profile=${encodeURIComponent(profile.id)}&trials=${trials}`, { signal: ctl.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setEstimate)
-      .catch(() => {});
+    Promise.all(
+      chosen.map((p) =>
+        fetch(`/api/estimate?suite=${encodeURIComponent(suite)}&profile=${encodeURIComponent(p.id)}&trials=${trials}`, { signal: ctl.signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ),
+    ).then((parts: ({ cost: number | null; basis: string } | null)[]) => {
+      if (ctl.signal.aborted) return;
+      const known = parts.every((x) => x && x.cost !== null);
+      setEstimate({ cost: known ? parts.reduce((s, x) => s + (x?.cost ?? 0), 0) : null, basis: parts.find((x) => x)?.basis ?? "" });
+    });
     return () => ctl.abort();
-  }, [suite, profile, trials]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suite, picked.join(","), trials]);
 
   const problemText = (p: ProfileView) => (p.problem?.includes("model name") ? text.problemModel : p.problem?.includes("is not set") ? `${p.key_env}: ${text.problemKey}` : (p.problem ?? ""));
   const kindText = (k: ProfileView["kind"]) => (k === "mock" ? text.kindMock : k === "api" ? text.kindApi : text.kindAgent);
@@ -54,7 +66,7 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ suite, profile: profileId, trials, workers, maxCost: budgetNum, acceptNoLimit: noLimit && budgetNum === null }),
+        body: JSON.stringify({ suite, profiles: picked, trials, workers, maxCost: budgetNum, acceptNoLimit: noLimit && budgetNum === null }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? String(res.status));
@@ -89,16 +101,26 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
       </label>
 
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-xs font-medium text-muted">{text.model}</legend>
+        <legend className="mb-1 text-xs font-medium text-muted">
+          {text.model} <span className="font-normal text-subtle">· {text.pickMany}</span>
+        </legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {profiles.map((p) => {
-            const checked = p.id === profileId;
+            const checked = picked.includes(p.id);
             return (
               <label
                 key={p.id}
                 className={`flex gap-2 rounded-lg border p-3 text-sm ${p.problem ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-2"} ${checked ? "border-fg bg-surface-2" : "border-line"}`}
               >
-                <input type="radio" name="profile" value={p.id} checked={checked} disabled={!!p.problem} onChange={() => setProfileId(p.id)} className="mt-1" />
+                <input
+                  type="checkbox"
+                  name="profile"
+                  value={p.id}
+                  checked={checked}
+                  disabled={!!p.problem}
+                  onChange={() => setPicked((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : cur.length >= 6 ? cur : [...cur, p.id]))}
+                  className="mt-1"
+                />
                 <span className="min-w-0">
                   <span className="block font-medium">{p.label}</span>
                   <span className="block truncate font-mono text-xs text-subtle">
@@ -153,7 +175,7 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
         </label>
         {needsBudget ? (
           <div className="flex flex-col gap-1 text-xs font-medium text-muted">
-            <label htmlFor="budget">{text.budget}</label>
+            <label htmlFor="budget">{chosen.length > 1 ? `${text.budget} (${text.budgetEach})` : text.budget}</label>
             <input
               id="budget"
               inputMode="decimal"
@@ -205,10 +227,10 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
           className="inline-flex min-h-10 items-center gap-2 rounded-md bg-fg px-4 text-sm font-medium text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Play aria-hidden size={14} />
-          {busy ? text.starting : text.start}
+          {busy ? text.starting : chosen.length > 1 ? text.startMany.replace("{n}", String(chosen.length)) : text.start}
         </button>
         {readOnly ? <span className="text-xs text-subtle">{text.readOnly}</span> : null}
-        {!profile ? <span className="text-xs text-subtle">{text.pickModel}</span> : null}
+        {chosen.length === 0 ? <span className="text-xs text-subtle">{text.pickModel}</span> : null}
       </div>
     </form>
   );

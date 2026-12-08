@@ -1,9 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { guard } from "@/lib/guard";
-import { cancelJob, JobError, listJobs, removeJob, startJob } from "@/lib/jobs";
+import { cancelJob, JobError, listJobs, removeJob, startJob, type ModelOverride } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+/** Keeps only the three known fields, as plain strings and numbers. Anything else in the request is dropped. */
+function cleanOverrides(raw: unknown): Record<string, ModelOverride> {
+  const out: Record<string, ModelOverride> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object") continue;
+    const o = v as Record<string, unknown>;
+    const c: ModelOverride = {};
+    if (typeof o.model === "string") c.model = o.model.trim();
+    if (typeof o.price_in === "number") c.price_in = o.price_in;
+    if (typeof o.price_out === "number") c.price_out = o.price_out;
+    out[id] = c;
+  }
+  return out;
+}
 
 /** GET /api/jobs: recent runs started from the dashboard, with live progress. */
 export async function GET() {
@@ -25,6 +41,8 @@ export async function POST(req: NextRequest) {
       trials: Number(b.trials),
       workers: Number(b.workers ?? 1),
       maxCost: b.maxCost === null || b.maxCost === undefined || b.maxCost === "" ? null : Number(b.maxCost),
+      maxTotal: b.maxTotal === null || b.maxTotal === undefined || b.maxTotal === "" ? null : Number(b.maxTotal),
+      overrides: cleanOverrides(b.overrides),
       acceptNoLimit: b.acceptNoLimit === true,
       humanApproval: b.humanApproval === true,
       label: typeof b.label === "string" ? b.label : undefined,

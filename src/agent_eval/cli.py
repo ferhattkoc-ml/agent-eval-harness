@@ -15,6 +15,7 @@ import threading
 from .cli_agents import make_agent_factory
 from .envfile import load_env
 from .judges import llm_judge
+from .limits import effective_cap, month_spent, read_limits
 from .profiles import DEFAULT_CONFIG, find_profile, key_env_for, load_config, profile_problem
 from .notify import send_webhook
 from .providers import make_llm_factory
@@ -97,10 +98,26 @@ def _run_one(args: argparse.Namespace) -> int:
         suite.judge = llm_judge(make_llm_factory(args.judge_provider, args.judge_model, base_url=args.judge_base_url, api_key_env=args.judge_api_key_env, timeout=args.timeout))
     if args.price_in or args.price_out:
         suite.pricing = Pricing(args.price_in, args.price_out)
+    uncappable = args.agent in ("codex", "command")  # these report no cost, so no dollar limit can be enforced on them
+    requested_cap = args.max_cost
+    if args.provider or args.agent:  # real models: the config's ceilings apply on top of whatever was asked for
+        limits = read_limits(load_config(args.config))
+        if getattr(args, "max_total_cost", None):
+            limits["per_job_max"] = min(v for v in (limits["per_job_max"], args.max_total_cost) if v is not None)
+        runs_dir = args.save_run if args.save_run and not str(args.save_run).endswith(".json") else None
+        try:
+            cap, why = effective_cap(limits, args.max_cost, job_spent=getattr(args, "job_spent", 0.0), month=month_spent(runs_dir))
+        except ValueError as exc:
+            raise SystemExit(f"not started: {exc}")
+        if cap is not None and (args.max_cost is None or cap < args.max_cost - 1e-12):
+            print(f"cost limit ${cap:.4f} applies: {why}")
+        if cap is not None and uncappable and requested_cap is None and not getattr(args, "accept_uncapped", False):
+            raise SystemExit(f"limits are set, but '{args.agent}' does not report cost so they cannot be enforced on it. Run it with --accept-uncapped to go ahead anyway, or use a smaller --trials.")
+        args.max_cost = cap if not (uncappable and requested_cap is None) else None
     if args.max_cost is not None:  # a budget is only enforceable when the cost is actually known
         if args.provider and not (args.price_in or args.price_out):
-            raise SystemExit("--max-cost needs prices: set price_in / price_out on the profile (or --price-in/--price-out). A cap cannot work on $0.")
-        if args.agent in ("codex", "command"):
+            raise SystemExit("a cost limit needs prices: set price_in / price_out on the profile (or --price-in/--price-out). A cap cannot work on $0.")
+        if uncappable:
             raise SystemExit(f"--max-cost cannot be enforced for '{args.agent}': it does not report cost. Use a smaller --trials instead.")
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -123,6 +140,11 @@ def _run_one(args: argparse.Namespace) -> int:
             _write_progress(args.progress, {"state": "failed", "error": f"{type(exc).__name__}: {exc}", "started_at": started, "updated_at": time.time()})
         raise
     result.model_kind = "api" if args.provider else "agent" if args.agent else "builtin"
+    result.run_config = {
+        "profile": args.profile or "", "provider": args.provider or "", "model": args.model or "", "agent": args.agent or "",
+        "agent_model": args.agent_model or "", "price_in": args.price_in or 0, "price_out": args.price_out or 0,
+        "max_cost_asked": requested_cap, "max_cost_applied": args.max_cost, "workers": args.workers, "trials": args.trials,
+    } if (args.provider or args.agent) else {}
     args.result_info = {"stopped": result.stopped_early, "done": sum(len(c.trials) for c in result.cases), "total": result.planned_trials, "cost": result.total_cost, "mean": result.mean_pass_rate}
     print(text_report(result))
     saved_record = None
@@ -200,7 +222,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     for pid in ids:  # check everything before spending anything
         if problem := profile_problem(find_profile(cfg, pid)):
             raise SystemExit(f"profile '{pid}' cannot run: {problem}")
-    print(f"running {len(ids)} models in turn: {', '.join(ids)}  (the cost limit, if any, applies to each model separately)\n")
+    print(f"running {len(ids)} models in turn: {', '.join(ids)}  (--max-cost applies to each model separately; --max-total-cost and the config limits also cap them together)\n")
     started = time.time()
     records: list[str] = []
     failures: list[str] = []
@@ -223,6 +245,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             break
         one = argparse.Namespace(**vars(args))
         one.profile, one.progress = pid, None
+        one.job_spent = cost_before
         if args.label:
             one.label = f"{args.label} · {pid}"
 
@@ -321,6 +344,7 @@ def _cmd_models(args: argparse.Namespace) -> int:
                 "key_env": env, "key_set": bool(env and os.environ.get(env)),
                 "price_in": pr.get("price_in"), "price_out": pr.get("price_out"),
                 "priced": pr.get("price_in") is not None and pr.get("price_out") is not None,
+                "agent_models": pr.get("agent_models") or [], "reasoning": (pr.get("extra_body") or {}).get("reasoning_effort"),
                 "problem": profile_problem(pr),
                 "price_checked": pr.get("price_checked"), "price_source": pr.get("price_source"), "price_note": pr.get("price_note"),
             })
@@ -386,6 +410,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--profile", help="a named profile from the config file (see `agent-eval models`); a comma list (a,b,c) runs each in turn so the results can be compared")
     run.add_argument("--config", default=DEFAULT_CONFIG, help=f"profiles file (default {DEFAULT_CONFIG})")
     run.add_argument("--env-file", default=".env", help="load API keys from this file if it exists (default .env; never overrides real environment variables)")
+    run.add_argument("--max-total-cost", type=float, default=None, metavar="USD", help="with several models in one go: the most all of them may spend together (each stops when its share is used up)")
+    run.add_argument("--accept-uncapped", action="store_true", help="run an agent that reports no cost (codex) even though cost limits are configured; they cannot be enforced on it")
     run.add_argument("--max-cost", type=float, default=None, metavar="USD", help="hard budget: stop starting new trials once this much has been spent; the partial run is saved")
     run.add_argument("--approver", help="use this approver for every case instead of the one the case names (approve, deny, human). `human` waits for an answer from the dashboard")
     run.add_argument("--progress", metavar="FILE", help="write live progress JSON here (used by the dashboard)")

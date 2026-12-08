@@ -143,6 +143,16 @@ Comparing models (say a pricey one against a cheap one) is the point, so models 
 
 **Budget.** `--max-cost USD` is a hard cap. Once the running total reaches it no new trial starts, and the run is saved as partial (flagged in the record and the dashboard). A trial already in flight still finishes, so the overshoot is at most one trial per worker. It needs a known cost: API profiles need prices, Claude Code reports its own cost, Codex and generic command agents report none, so a cap is refused for them.
 
+**Pick the model without editing files.** On the dashboard's Run page every picked model has a "Which model" menu: the profile's own model, the other models of the same provider the config already prices, or any model name you type (with its price per million tokens). Claude Code and Codex get a menu of the models listed in their profile's `agent_models`, plus "the agent's own default". The choice applies to that run only and goes into a private copy of the config, so the saved record says exactly what ran: the page of a run shows provider, model, prices and the cost cap that applied. A profile whose model is `SET_ME` (OpenRouter, Ollama) becomes runnable from the dashboard by typing the model name.
+
+**Spending limits.** A `limits` block in the config sets ceilings in USD, and the CLI and the dashboard obey the same ones (they can be edited on the Run page):
+
+```json
+"limits": { "per_model_max": 1.0, "per_job_max": 3.0, "monthly_max": 10.0 }
+```
+
+`per_model_max` caps one model's run and is also the default when you ask for no cap; `per_job_max` caps all the models of one `--profile a,b,c` run together (`--max-total-cost` sets a lower one for a single run); `monthly_max` caps everything saved in the runs folder in the current calendar month. A run may ask for less, never more, and the tightest applies. Agents that report no cost (Codex, command agents) cannot be held to a dollar limit, so when limits exist they need an explicit `--accept-uncapped` (the dashboard asks you to tick it).
+
 **Cancel.** Sending SIGTERM or Ctrl-C finishes the trial in flight, saves what is done as a partial record, and exits cleanly.
 
 ## Built-in graders

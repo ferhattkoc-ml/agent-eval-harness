@@ -1,11 +1,13 @@
 import JobList from "@/components/JobList";
+import LimitsCard from "@/components/LimitsCard";
 import RunForm from "@/components/RunForm";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
-import { listProfiles, listSuites } from "@/lib/config";
+import { listProfiles, listSuites, readLimits } from "@/lib/config";
 import { useT } from "@/lib/i18n";
 import { listJobs } from "@/lib/jobs";
 import { profileLabel, suiteLabel } from "@/lib/labels";
 import { isReadOnly } from "@/lib/runs";
+import { monthSpent } from "@/lib/spend";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,7 +15,7 @@ export const runtime = "nodejs";
 export default async function RunPage() {
   const { t } = await useT();
   const r = t.runPage;
-  const [suites, profiles, jobs] = await Promise.all([listSuites(), listProfiles(), listJobs()]);
+  const [suites, profiles, jobs, limits, spent] = await Promise.all([listSuites(), listProfiles(), listJobs(), readLimits(), monthSpent()]);
   const readOnly = isReadOnly();
 
   if (suites.length === 0 || profiles.length === 0) {
@@ -37,6 +39,9 @@ export default async function RunPage() {
             suites={suites.map((s) => ({ id: s.id, label: suiteLabel(s.id, s.label, t.locale) }))}
             profiles={profiles.map((p) => ({ ...p, label: profileLabel(p.id, p.label, t.locale) }))}
             readOnly={readOnly}
+            extra={r.form}
+            limits={limits}
+            monthSpent={spent}
             text={{
               suite: r.suite, model: r.model, trials: r.trials, workers: r.workers, budget: r.budget, budgetHint: r.budgetHint, noLimit: r.noLimit,
               noLimitWarn: r.noLimitWarn, needBudget: r.needBudget, estimate: r.estimate, estimateUnknown: r.estimateUnknown, estimateNote: r.estimateNote,
@@ -50,6 +55,9 @@ export default async function RunPage() {
         </Card>
 
         <div className="grid min-w-0 content-start gap-4">
+          <Card className="p-4">
+            <LimitsCard initial={limits} spent={spent} text={r.limits} readOnly={readOnly} />
+          </Card>
           <Card className="p-4">
             <h2 className="text-sm font-semibold">{r.apis}</h2>
             <p className="text-xs text-subtle">{r.apisHint}</p>

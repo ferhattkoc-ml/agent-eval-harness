@@ -88,6 +88,7 @@ class RunResult:
     stopped_early: str | None = None  # "budget" or "cancelled" when the run did not finish
     model_kind: str = "builtin"  # "builtin" (the suite's own, e.g. an offline mock), "api" or "agent"; costs of builtin models are simulated
     planned_trials: int = 0
+    run_config: dict = field(default_factory=dict)  # what was asked for: provider, model, prices, limit applied
 
     @property
     def mean_pass_rate(self) -> float:
@@ -256,6 +257,7 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     used = sorted({t.trace.model for c in result.cases for t in c.trials if t.trace.model})
     base["agent_model"] = ", ".join(used)  # what the external agent itself says it ran on; empty for API models
     base["planned_trials"] = result.planned_trials
+    base["run_config"] = result.run_config
     base["completed_trials"] = sum(len(c.trials) for c in result.cases)
     base["total_cost"] = round(result.total_cost, 6)
     base["reliable_cases"] = result.reliable_cases
@@ -324,4 +326,5 @@ def regrade(record: dict[str, Any], suite: Suite) -> RunResult:
         results.append(cr)
     return RunResult(suite=record["suite"], trials_per_case=record.get("trials_per_case", 1), cases=results,
                      created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)), model_kind=record.get("model_kind", "builtin"),
-                     stopped_early=record.get("stopped_early"), planned_trials=record.get("planned_trials", sum(len(c.trials) for c in results)))
+                     stopped_early=record.get("stopped_early"), planned_trials=record.get("planned_trials", sum(len(c.trials) for c in results)),
+                     run_config=record.get("run_config") or {})

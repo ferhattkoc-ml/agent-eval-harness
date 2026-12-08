@@ -637,3 +637,41 @@ def test_claude_code_model_is_recorded_from_its_output():
     trace = Trace(case_id="c")
     ClaudeCodeAgent().parse_output(out, None, trace)
     assert trace.model == "claude-sonnet-5-5"
+
+
+def test_limits_are_ceilings_and_the_tightest_wins():
+    from agent_eval.limits import effective_cap, read_limits
+
+    lim = read_limits({"limits": {"per_model_max": 0.5, "per_job_max": 1.0, "monthly_max": 5}})
+    assert effective_cap(lim, None) == (0.5, "the per-model limit")  # no cap asked for: the ceiling becomes the default
+    assert effective_cap(lim, 2.0)[0] == 0.5  # asking for more than the ceiling does not get more
+    assert effective_cap(lim, 0.1) == (0.1, "the maximum cost you set")
+    assert effective_cap(lim, None, job_spent=0.8)[0] == pytest.approx(0.2)  # what is left of the job total
+    assert effective_cap(lim, None, month=4.9)[0] == pytest.approx(0.1)
+    assert effective_cap({}, None) == (None, "")
+    with pytest.raises(ValueError):
+        effective_cap(lim, None, month=5.0)
+
+
+def test_month_spent_counts_only_real_records_of_this_month(tmp_path):
+    import time as _t
+    from agent_eval.limits import month_spent
+
+    def rec(name, cost, kind="api", created=None, demo=False):
+        (tmp_path / name).write_text(json.dumps({"cases": {}, "created_at": created or _t.time(), "total_cost": cost, "model_kind": kind, "demo": demo}))
+
+    rec("a.json", 0.4)
+    rec("b.json", 0.1, kind="agent")
+    rec("c.json", 9.0, kind="builtin")  # simulated cost: not real money
+    rec("d.json", 9.0, demo=True)
+    rec("e.json", 9.0, created=_t.time() - 70 * 86400)  # an earlier month
+    (tmp_path / "notes.json").write_text("{}")
+    assert month_spent(tmp_path) == pytest.approx(0.5)
+
+
+def test_agent_without_cost_needs_explicit_consent_when_limits_exist(tmp_path):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"suites": [], "profiles": [], "limits": {"per_model_max": 0.5}}))
+    base = ["run", "examples/support_desk/suite.py", "--config", str(cfg), "--agent", "command", "--agent-cmd", "echo hi", "--only", "no-such-case"]
+    with pytest.raises(SystemExit, match="cannot be enforced"):
+        main(base)

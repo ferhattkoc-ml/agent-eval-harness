@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { configPath, listProfiles, listSuites, pythonBin, pythonEnv, repoRoot } from "./config";
+import { configPath, listProfiles, listSuites, pythonBin, pythonEnv, readLimits, repoRoot } from "./config";
+import { monthSpent } from "./spend";
 import { runsFolder } from "./runs";
 
 export type JobState = "running" | "done" | "budget" | "cancelled" | "failed";
@@ -78,7 +79,7 @@ async function view(meta: Meta): Promise<JobView> {
 export async function listJobs(limit = 8): Promise<JobView[]> {
   let files: string[] = [];
   try {
-    files = (await fs.readdir(jobsDir())).filter((f) => f.endsWith(".json") && !f.endsWith(".progress.json"));
+    files = (await fs.readdir(jobsDir())).filter((f) => f.endsWith(".json") && !f.endsWith(".progress.json") && !f.endsWith(".config.json"));
   } catch {
     return [];
   }
@@ -87,12 +88,23 @@ export async function listJobs(limit = 8): Promise<JobView[]> {
   return Promise.all(metas.slice(0, limit).map(view));
 }
 
+/** Chosen in the dashboard for one run only: nothing is saved to the config. Prices are USD per 1,000 tokens. */
+export type ModelOverride = { model?: string; price_in?: number; price_out?: number };
+
+/** Name shown for a profile once the dashboard has swapped its model, so a record never wears the old model's name. */
+const chosenLabel = (p: { label: string; provider: string | null; agent: string | null }, o?: ModelOverride) =>
+  o && o.model !== undefined ? `${o.model || "default"} · ${p.provider ?? p.agent ?? "model"}` : p.label;
+
+const MODEL_NAME = /^[\w.:/@+-]{1,100}$/; // a model id, never a shell fragment (it is also never passed through a shell)
+
 export type StartInput = {
   suite: string;
   profiles: string[];
   trials: number;
   workers: number;
-  maxCost: number | null;
+  maxCost: number | null; // per model
+  maxTotal?: number | null; // all models of this job together
+  overrides?: Record<string, ModelOverride>; // per profile: run this model instead of the profile's, with these prices
   acceptNoLimit: boolean;
   humanApproval?: boolean; // risky tool calls wait for an answer in the dashboard instead of being decided by the case
   label?: string;
@@ -114,33 +126,82 @@ export async function startJob(input: StartInput): Promise<JobView> {
   const picked = input.profiles.map((id) => all.find((p) => p.id === id));
   if (picked.some((p) => !p)) throw new JobError("unknown profile");
   const profiles = picked as NonNullable<(typeof picked)[number]>[];
-  for (const p of profiles) if (p.problem) throw new JobError(`${p.label} is not ready: ${p.problem}`);
+  // A profile whose only gap is the model name can run once the dashboard supplies one.
+  for (const p of profiles) {
+    const fixable = p.problem === "model name is not set" && !!input.overrides?.[p.id]?.model;
+    if (p.problem && !fixable) throw new JobError(`${p.label} is not ready: ${p.problem}`);
+  }
 
   if (!Number.isInteger(input.trials) || input.trials < 1 || input.trials > 100) throw new JobError("trials must be 1 to 100");
   if (!Number.isInteger(input.workers) || input.workers < 1 || input.workers > 8) throw new JobError("workers must be 1 to 8");
   if (input.maxCost !== null && !(Number.isFinite(input.maxCost) && input.maxCost > 0)) throw new JobError("maximum cost must be above 0");
+  const limits = await readLimits();
   for (const profile of profiles) {
     if (profile.kind === "mock") continue;
-    if (input.maxCost === null && !input.acceptNoLimit) throw new JobError("set a maximum cost, or explicitly accept running without a limit");
-    if (input.maxCost !== null && profile.kind === "api" && !profile.priced) throw new JobError(`a cost limit needs prices: fill price_in and price_out for ${profile.label} in agent-eval.config.json`);
-    if (input.maxCost !== null && profile.kind === "agent" && profile.agent !== "claude-code") throw new JobError(`${profile.label} does not report cost, so a cost limit cannot be enforced`);
+    const o = input.overrides?.[profile.id];
+    const priced = o?.price_in !== undefined && o?.price_out !== undefined ? true : o?.model && o.model !== profile.model ? false : profile.priced;
+    const hasCap = input.maxCost !== null || limits.per_model_max !== null || limits.per_job_max !== null || limits.monthly_max !== null || (input.maxTotal ?? null) !== null;
+    if (!hasCap && !input.acceptNoLimit) throw new JobError("set a maximum cost, or explicitly accept running without a limit");
+    if (hasCap && profile.kind === "api" && !priced) throw new JobError(`a cost limit needs prices for ${profile.label}: enter the input and output price of this model`);
+    if (profile.kind === "agent" && profile.agent !== "claude-code" && input.maxCost !== null) throw new JobError(`${profile.label} does not report cost, so a per-model cap cannot be applied to it. Leave the cap empty or run it on its own`);
+    if (profile.kind === "agent" && profile.agent !== "claude-code" && !input.acceptNoLimit) throw new JobError(`${profile.label} does not report cost, so no limit can be enforced on it. Tick "no limit, I accept the risk" to run it anyway`);
   }
+
+  const overrides = input.overrides ?? {};
+  for (const [pid, o] of Object.entries(overrides)) {
+    const p = profiles.find((x) => x.id === pid);
+    if (!p) throw new JobError(`a model was chosen for ${pid}, which is not in this run`);
+    if (o.model !== undefined && !(o.model === "" && p.kind === "agent") && !MODEL_NAME.test(o.model)) throw new JobError(`"${o.model}" is not a valid model name`);
+    for (const k of ["price_in", "price_out"] as const) if (o[k] !== undefined && !(Number.isFinite(o[k]) && (o[k] as number) >= 0)) throw new JobError("prices must be numbers, 0 or more");
+    if (p.kind === "mock" && o.model) throw new JobError("an offline mock model has no model to choose");
+  }
+  if (limits.monthly_max !== null && profiles.some((p) => p.kind !== "mock")) {
+    const spent = await monthSpent();
+    if (spent >= limits.monthly_max) throw new JobError(`the monthly limit is used up ($${spent.toFixed(2)} of $${limits.monthly_max.toFixed(2)}). Raise it under Spending limits, or wait for next month`);
+  }
+  if (input.maxTotal !== undefined && input.maxTotal !== null && !(Number.isFinite(input.maxTotal) && input.maxTotal > 0)) throw new JobError("the total maximum must be above 0");
 
   const running = (await listJobs(20)).find((j) => j.state === "running");
   if (running) throw new JobError("a run is already in progress", 409);
 
   await fs.mkdir(jobsDir(), { recursive: true });
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const label = (input.label ?? "").replace(/[^\w .:+-]/g, "").slice(0, 60) || (profiles.length === 1 ? `${profiles[0].label} · ${suite.id}` : `${profiles.length} models · ${suite.id}`);
+  const label = (input.label ?? "").replace(/[^\w .:+-]/g, "").slice(0, 60) || (profiles.length === 1 ? `${chosenLabel(profiles[0], overrides[profiles[0].id])} · ${suite.id}` : `${profiles.length} models · ${suite.id}`);
   const progress = path.join(jobsDir(), `${id}.progress.json`);
+
+  // The choices of this run go into a private copy of the config, so the CLI and the record see exactly what was chosen.
+  let configFile = configPath();
+  if (Object.keys(overrides).length) {
+    const cfg = JSON.parse(await fs.readFile(configPath(), "utf-8"));
+    for (const p of cfg.profiles as Record<string, unknown>[]) {
+      const o = overrides[String(p.id)];
+      if (!o) continue;
+      if (o.model !== undefined) {
+        p[p.kind === "agent" ? "agent_model" : "model"] = o.model; // "" on an agent: its own default
+        const base = profiles.find((x) => x.id === p.id);
+        if (base) p.label = chosenLabel(base, o);
+      }
+      if (o.price_in !== undefined) p.price_in = o.price_in;
+      if (o.price_out !== undefined) p.price_out = o.price_out;
+      if (o.model && p.kind === "api" && o.price_in === undefined && o.price_out === undefined && o.model !== profiles.find((x) => x.id === p.id)?.model) {
+        p.price_in = null; // another model: the old model's price would be wrong
+        p.price_out = null;
+      }
+      delete p.price_note;
+    }
+    configFile = path.join(jobsDir(), `${id}.config.json`);
+    await fs.writeFile(configFile, JSON.stringify(cfg));
+  }
   const args = [
     "-m", "agent_eval.cli", "run", path.resolve(repoRoot(), suite.path),
-    "--config", configPath(), "--profile", profiles.map((p) => p.id).join(","),
+    "--config", configFile, "--profile", profiles.map((p) => p.id).join(","),
     "--trials", String(input.trials), "--workers", String(input.workers),
     ...(profiles.length === 1 ? ["--label", label] : []), // with several models each record is labelled by its own profile
     "--save-run", runsFolder(), "--progress", progress,
   ];
   if (input.maxCost !== null) args.push("--max-cost", String(input.maxCost));
+  if (input.maxTotal !== undefined && input.maxTotal !== null) args.push("--max-total-cost", String(input.maxTotal));
+  if (input.acceptNoLimit) args.push("--accept-uncapped");
   if (input.humanApproval) args.push("--approver", "human");
 
   const log = await fs.open(path.join(jobsDir(), `${id}.log`), "a");
@@ -167,7 +228,7 @@ export async function removeJob(id: string): Promise<boolean> {
   if (!/^[\w-]+$/.test(id)) return false;
   const meta = await readJson<Meta>(path.join(jobsDir(), `${id}.json`));
   if (!meta || alive(meta.pid)) return false; // a running job cannot be removed, cancel it first
-  await Promise.all(["json", "progress.json", "log"].map((ext) => fs.rm(path.join(jobsDir(), `${id}.${ext}`), { force: true })));
+  await Promise.all(["json", "progress.json", "log", "config.json"].map((ext) => fs.rm(path.join(jobsDir(), `${id}.${ext}`), { force: true })));
   return true;
 }
 

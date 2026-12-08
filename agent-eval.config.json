@@ -1,5 +1,11 @@
 {
   "_help": "Model profiles for `agent-eval run --profile ID` and the dashboard's Run page. Prices are USD per 1,000 tokens (the provider's per-million price divided by 1000), one number each for input and output. They CHANGE: price_checked says when each was read from price_source, and price_note says which rate was used. Where a provider has several rates (peak/off-peak, long prompts, promos) the HIGHER one is used so a --max-cost cap stays safe. Models marked SET_ME need a name from you. API keys never go here: put them in .env (see .env.example).",
+  "_limits_help": "USD ceilings, enforced by the CLI and the dashboard alike (edit here or on the dashboard's Run page). A run may ask for less, never more. per_model_max also caps a run that set no limit. Remove a key to turn that ceiling off.",
+  "limits": {
+    "per_model_max": 1,
+    "per_job_max": 3,
+    "monthly_max": 10
+  },
   "suites": [
     {
       "id": "support_desk",
@@ -172,7 +178,12 @@
       "id": "claude-code",
       "label": "Claude Code (local agent)",
       "kind": "agent",
-      "agent": "claude-code"
+      "agent": "claude-code",
+      "agent_models": [
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5"
+      ]
     },
     {
       "id": "codex",
@@ -180,7 +191,12 @@
       "kind": "agent",
       "agent": "codex",
       "agent_model": "gpt-5.6-luna",
-      "price_note": "agent_model must be a model your ChatGPT account exposes to Codex (see ~/.codex/models_cache*.json) and your Codex CLI must be recent enough for it. Empty uses the Codex default."
+      "price_note": "agent_model must be a model your ChatGPT account exposes to Codex (see ~/.codex/models_cache*.json) and your Codex CLI must be recent enough for it. Empty uses the Codex default.",
+      "agent_models": [
+        "gpt-6-luna",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna"
+      ]
     }
   ]
 }

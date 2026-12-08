@@ -53,6 +53,7 @@ export type Run = {
   demo?: boolean;
   model_kind?: "builtin" | "api" | "agent";
   agent_model?: string; // the model an external agent reported using
+  run_config?: { provider?: string; model?: string; agent?: string; agent_model?: string; price_in?: number; price_out?: number; max_cost_asked?: number | null; max_cost_applied?: number | null };
   stopped_early?: "budget" | "cancelled" | null;
   planned_trials?: number;
   completed_trials?: number;

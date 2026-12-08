@@ -79,6 +79,21 @@ export default async function RunDetail({ params, searchParams }: { params: Prom
           ))}
         </div>
       </div>
+      {run.run_config && (run.run_config.provider || run.run_config.agent) ? (
+        <p className="-mt-2 mb-4 text-xs text-muted">
+          <span className="font-medium">{r.setup}:</span>{" "}
+          <span className="font-mono">
+            {run.run_config.provider || run.run_config.agent} · {run.run_config.model || run.run_config.agent_model || run.agent_model || r.setupDefault}
+          </span>
+          {run.run_config.provider && (run.run_config.price_in || run.run_config.price_out) ? (
+            <span className="num font-mono"> · ${((run.run_config.price_in ?? 0) * 1000).toFixed(2)} / ${((run.run_config.price_out ?? 0) * 1000).toFixed(2)} {r.setupPrice}</span>
+          ) : null}
+          {" · "}
+          {run.run_config.max_cost_applied != null
+            ? r.setupCap(run.run_config.max_cost_asked != null ? `$${run.run_config.max_cost_asked}` : null, `$${run.run_config.max_cost_applied}`)
+            : r.setupNoCap}
+        </p>
+      ) : null}
 
       {run.stopped_early ? (
         <div className="mb-3">

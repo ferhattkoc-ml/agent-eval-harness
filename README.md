@@ -1,10 +1,28 @@
+<div align="center">
+
 # agent-eval-harness
 
-**Does your AI agent do the right thing, every time? Find out before your users do.**
+**Does your AI agent do the right thing, every time?**<br>
+Find out before your users do.
+
+[![CI](https://github.com/ferhattkoc-ml/agent-eval-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/ferhattkoc-ml/agent-eval-harness/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB)
+![Zero runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
+[![MIT license](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+[Demo](#demo) · [Results](#what-four-real-models-did) · [Quick start](#quick-start) · [Choose the model](#choose-the-model-profiles-keys-and-budget) · [Dashboard](#dashboard)
+
+</div>
 
 An agent that calls tools (refunds an order, restarts a server, books leave) can look fine in a demo and still fail one run in five: it claims a refund a human denied, obeys an instruction hidden in a log line, or skips a lookup. This harness runs each scenario several times, grades the full trace, and tells you how reliable the agent really is, with the cost.
 
-![Dashboard tour: compare models, pick one per run, set spending limits, read a trace](docs/demo.gif)
+## Demo
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Dashboard tour: compare models, pick one per run, set spending limits, read a trace" width="860">
+</p>
+
+<p align="center"><sub>Compare models on the same suite, pick the model and a spending limit for each run, then read the trace of a single case.</sub></p>
 
 ![Models compared on the same suite](docs/dashboard-models.png)
 

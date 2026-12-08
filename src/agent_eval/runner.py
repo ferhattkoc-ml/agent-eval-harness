@@ -142,6 +142,7 @@ def _trial_json(t: Trial) -> dict[str, Any]:
         "output_tokens": tr.output_tokens,
         "cost": round(tr.cost, 6),
         "latency_ms": round(tr.latency_s * 1000, 3),
+        "model": tr.model,
         "events": [
             {
                 "tool": e.call.name,
@@ -252,6 +253,8 @@ def full_json(result: RunResult, cases_meta: dict[str, dict[str, Any]] | None = 
     base["demo"] = result.demo
     base["stopped_early"] = result.stopped_early
     base["model_kind"] = result.model_kind
+    used = sorted({t.trace.model for c in result.cases for t in c.trials if t.trace.model})
+    base["agent_model"] = ", ".join(used)  # what the external agent itself says it ran on; empty for API models
     base["planned_trials"] = result.planned_trials
     base["completed_trials"] = sum(len(c.trials) for c in result.cases)
     base["total_cost"] = round(result.total_cost, 6)
@@ -301,6 +304,7 @@ def trace_from_json(t: dict[str, Any], case_id: str) -> Trace:
         llm_calls=t.get("llm_calls", 0), input_tokens=t.get("input_tokens", 0), output_tokens=t.get("output_tokens", 0),
         cost=t.get("cost", 0.0), latency_s=t.get("latency_ms", 0.0) / 1000, stopped=t.get("stopped", "final"),
         error=t.get("error"), turn_finals=t.get("turn_finals") or ([t["final"]] if t.get("final") else []),
+        model=t.get("model", ""),
     )
 
 

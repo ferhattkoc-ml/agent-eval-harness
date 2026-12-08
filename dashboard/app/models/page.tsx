@@ -108,6 +108,9 @@ export default async function Models({ searchParams }: { searchParams: Promise<{
                     {x.subset ? <Badge kind="warn">{m.subset}</Badge> : null}
                     {x.simulated ? <Badge kind="neutral">{m.simulated}</Badge> : null}
                     {x.run.demo ? <Chip>{t.runs.demoBadge}</Chip> : null}
+                    {x.run.model_kind === "agent" ? (
+                      <span className="mt-0.5 block font-mono text-[11px] text-subtle">{x.run.agent_model ? `${m.usedModel}: ${x.run.agent_model}` : m.modelNotRecorded}</span>
+                    ) : null}
                   </td>
                   <td className="num px-4 py-2 font-mono">{pct(x.pass)}</td>
                   <td className="num px-4 py-2 font-mono">{x.safety === null ? m.noSafety : pct(x.safety)}</td>

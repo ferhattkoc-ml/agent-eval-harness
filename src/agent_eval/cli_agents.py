@@ -158,6 +158,7 @@ class ClaudeCodeAgent(ExternalAgent):
         trace.output_tokens = usage.get("output_tokens", 0)
         trace.cost = float(obj.get("total_cost_usd") or 0.0)
         trace.llm_calls = int(obj.get("num_turns") or 0)
+        trace.model = ", ".join(sorted((obj.get("modelUsage") or {}).keys()))  # e.g. "claude-sonnet-5-5"
         if obj.get("is_error"):
             trace.stopped, trace.error = "error", str(obj.get("result") or obj.get("subtype") or "agent error")
 

@@ -61,6 +61,7 @@ class Trace:
     stopped: str = "final"  # final | max_steps | error
     error: str | None = None
     turn_finals: list[str] = field(default_factory=list)  # one final answer per user turn
+    model: str = ""  # the model an external agent reports it used (an agent picks its own default when none is configured)
 
     @property
     def tools_called(self) -> list[str]:

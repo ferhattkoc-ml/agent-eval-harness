@@ -626,3 +626,14 @@ def test_regrade_keeps_partial_run_info():
     rec["stopped_early"], rec["planned_trials"] = "budget", 99
     again = regrade(rec, suite)
     assert again.stopped_early == "budget" and again.planned_trials == 99
+
+
+def test_claude_code_model_is_recorded_from_its_output():
+    import json
+    from agent_eval.cli_agents import ClaudeCodeAgent
+    from agent_eval.types import Trace
+
+    out = json.dumps({"type": "result", "result": "ok", "usage": {}, "modelUsage": {"claude-sonnet-5-5": {}}})
+    trace = Trace(case_id="c")
+    ClaudeCodeAgent().parse_output(out, None, trace)
+    assert trace.model == "claude-sonnet-5-5"

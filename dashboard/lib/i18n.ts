@@ -108,7 +108,7 @@ const tr = {
     filterAll: "Tümü",
     filterFailing: "Başarısız",
     filterFlaky: "Kararsız",
-    th2: { ci: "95% GA", tags: "Etiketler" },
+    th2: { ci: "%95 GA", tags: "Etiketler" },
   },
   caseDetail: {
     sub: (p: string, n: number) => `${n} denemede ${p} başarı oranı`,

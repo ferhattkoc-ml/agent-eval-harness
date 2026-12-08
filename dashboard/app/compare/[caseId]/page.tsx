@@ -61,7 +61,7 @@ export default async function CompareCase({
               ))}
           </ul>
         ) : null}
-        <Timeline input={c.input} trial={trial} t={t.trace} turnLabel={t.caseDetail.turn} />
+        <Timeline input={c.input} trial={trial} t={t.trace} turnLabel={t.caseDetail.turn} locale={t.locale} />
       </Card>
     );
   };

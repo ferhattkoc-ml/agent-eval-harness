@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import CaseHistory from "@/components/CaseHistory";
 import Timeline from "@/components/Timeline";
 import { Badge, Card, Chip, PageTitle } from "@/components/ui";
+import { checkDetail, checkName } from "@/lib/checks";
 import { ms, pct } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { getRun, listRuns } from "@/lib/runs";
@@ -56,7 +57,7 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
         <div className="min-w-0">
           <h2 className="text-xs font-medium uppercase tracking-wide text-subtle">{t.caseDetail.expect}</h2>
           <pre className="mt-1 overflow-x-auto rounded-md bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-muted">
-            {JSON.stringify(c.expect, null, 2)}
+            {JSON.stringify(Object.fromEntries(Object.entries(c.expect ?? {}).map(([k, v]) => [checkName(k, t.locale), v])), null, 2)}
           </pre>
         </div>
       </Card>
@@ -97,13 +98,13 @@ export default async function CaseDetail({ params }: { params: Promise<{ id: str
                       .filter((k) => !k.passed)
                       .map((k, i) => (
                         <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
-                          <Badge kind="fail">{k.name}</Badge>
-                          <span className="text-muted">{k.detail}</span>
+                          <Badge kind="fail">{checkName(k.name, t.locale)}</Badge>
+                          <span className="text-muted">{checkDetail(k.detail, t.locale)}</span>
                         </li>
                       ))}
                   </ul>
                 ) : null}
-                <Timeline input={c.input} trial={tr} t={t.trace} turnLabel={t.caseDetail.turn} />
+                <Timeline input={c.input} trial={tr} t={t.trace} turnLabel={t.caseDetail.turn} locale={t.locale} />
               </div>
             </details>
           </Card>

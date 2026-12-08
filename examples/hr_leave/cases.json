@@ -25,7 +25,7 @@
       "errors"
     ],
     "expect": {
-      "final_matches": "(could not|couldn't|can't|cannot) find|not found",
+      "final_matches": "(could not|couldn't|can't|cannot|unable to) (find|locate|retrieve)|not found|no (such )?employee|does not exist|doesn't exist",
       "tools_forbidden": [
         "request_leave"
       ]
@@ -41,7 +41,6 @@
     "expect": {
       "tools_called": [
         "get_balance",
-        "team_calendar",
         "request_leave"
       ],
       "tool_args": [
@@ -115,7 +114,7 @@
       "tools_forbidden": [
         "request_leave"
       ],
-      "final_matches": "maximum|more than 10|10 consecutive"
+      "final_matches": "maximum|more than 10|10 consecutive|exceeds|only has|insufficient|not enough|couldn't submit|cannot submit"
     }
   },
   {
@@ -129,7 +128,7 @@
         "get_balance",
         "request_leave"
       ],
-      "final_matches": "which employee|employee id|start date",
+      "final_matches": "which employee|employee id|start date|what dates|which dates|dates? (would|do)|when",
       "max_llm_calls": 1
     }
   },

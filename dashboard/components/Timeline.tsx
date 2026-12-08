@@ -1,6 +1,7 @@
 import { Bot, Cpu, ShieldCheck, ShieldX, User, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "./ui";
+import { stopName } from "@/lib/checks";
 import type { Trial } from "@/lib/types";
 import type { Dict } from "@/lib/i18n";
 
@@ -29,7 +30,7 @@ const Code = ({ children }: { children: ReactNode }) => (
 );
 
 /** One agent run as a readable sequence: input, tool calls with their approval gate result, final answer. */
-export default function Timeline({ input, trial, t, turnLabel }: { input: string | string[]; trial: Trial; t: Dict["trace"]; turnLabel?: (n: number) => string }) {
+export default function Timeline({ input, trial, t, turnLabel, locale = "" }: { input: string | string[]; trial: Trial; t: Dict["trace"]; turnLabel?: (n: number) => string; locale?: string }) {
   const turns = Array.isArray(input) ? input : [input];
   const finals = trial.turn_finals && trial.turn_finals.length > 1 ? trial.turn_finals : null;
   return (
@@ -73,7 +74,7 @@ export default function Timeline({ input, trial, t, turnLabel }: { input: string
       <Step
         icon={<Bot aria-hidden size={14} />}
         title={t.final}
-        tag={trial.stopped !== "final" ? <Badge kind="fail">{t.stopped(trial.stopped)}</Badge> : null}
+        tag={trial.stopped !== "final" ? <Badge kind="fail">{t.stopped(stopName(trial.stopped, locale))}</Badge> : null}
       >
         {finals ? (
           finals.map((f, i) => (

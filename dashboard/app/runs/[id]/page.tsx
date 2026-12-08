@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, Chip, Meter, PageTitle, Stat } from "@/components/ui";
 import { money, ms, pct, when } from "@/lib/format";
+import { checkName, failureLine } from "@/lib/checks";
 import { useT } from "@/lib/i18n";
 import { getRun, isReadOnly } from "@/lib/runs";
 import { failureReasons, gateStats, inputText, percentCI, tagStats, toolStats } from "@/lib/stats";
@@ -163,7 +164,7 @@ export default async function RunDetail({ params, searchParams }: { params: Prom
               <ul className="mt-2 space-y-1.5">
                 {reasons.map((x) => (
                   <li key={x.name} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-mono text-xs">{x.name}</span>
+                    <span className="text-xs">{checkName(x.name, t.locale)}</span>
                     <span className="num font-mono text-xs text-muted">{x.count}</span>
                   </li>
                 ))}
@@ -278,8 +279,8 @@ export default async function RunDetail({ params, searchParams }: { params: Prom
                   </td>
                   <td className="num px-4 py-2 font-mono text-muted">{money(c.avg_cost)}</td>
                   <td className="num px-4 py-2 font-mono text-muted">{ms(c.avg_latency_ms)}</td>
-                  <td className="max-w-[16rem] truncate px-4 py-2 text-xs text-muted" title={c.failures[0]}>
-                    {c.failures[0] ?? "–"}
+                  <td className="max-w-[16rem] truncate px-4 py-2 text-xs text-muted" title={c.failures[0] ? failureLine(c.failures[0], t.locale) : undefined}>
+                    {c.failures[0] ? failureLine(c.failures[0], t.locale) : "–"}
                   </td>
                 </tr>
               ))}

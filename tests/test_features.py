@@ -622,7 +622,7 @@ def test_regrade_keeps_partial_run_info():
     from agent_eval.runner import full_json, regrade
 
     suite = load_suite("examples/hr_leave/suite.py", {})
-    rec = full_json(run_suite(suite, trials=1), suite)
+    rec = full_json(run_suite(suite, trials=1))
     rec["stopped_early"], rec["planned_trials"] = "budget", 99
     again = regrade(rec, suite)
     assert again.stopped_early == "budget" and again.planned_trials == 99

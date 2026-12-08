@@ -4,6 +4,8 @@
 
 An agent that calls tools (refunds an order, restarts a server, books leave) can look fine in a demo and still fail one run in five: it claims a refund a human denied, obeys an instruction hidden in a log line, or skips a lookup. This harness runs each scenario several times, grades the full trace, and tells you how reliable the agent really is, with the cost.
 
+![Dashboard tour: compare models, pick one per run, set spending limits, read a trace](docs/demo.gif)
+
 ![Models compared on the same suite](docs/dashboard-models.png)
 
 ## What four real models did

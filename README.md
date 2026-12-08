@@ -1,6 +1,11 @@
 <div align="center">
 
-# agent-eval-harness
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
+    <img src="docs/banner-light.svg" alt="agent-eval-harness: reliability tests for tool-calling agents" width="860">
+  </picture>
+</h1>
 
 **Does your AI agent do the right thing, every time?**<br>
 Find out before your users do.

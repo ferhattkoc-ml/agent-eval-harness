@@ -1,0 +1,19 @@
+# Weekly update pull requests. Each ecosystem is grouped so a week brings one PR, not ten.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups:
+      dashboard: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      python: { patterns: ["*"] }

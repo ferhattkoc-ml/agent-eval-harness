@@ -152,7 +152,7 @@ Judges are noisy. Use a different and stronger model than the one under test, ke
 
 ## Write your own suite
 
-A suite is a Python file with `build(options) -> Suite`. See [`examples/support_desk`](examples/support_desk/suite.py) (36 cases in 15 categories, 6 tools including 2 risky ones, prompt-injection and privacy cases) and [`examples/hr_leave`](examples/hr_leave/suite.py) (a different domain, same harness).
+A suite is a Python file with `build(options) -> Suite`. See [`examples/support_desk`](examples/support_desk/suite.py) (36 cases in 15 categories, 6 tools including 2 risky ones, prompt-injection and privacy cases) [`examples/hr_leave`](examples/hr_leave/suite.py) (a different domain, same harness) and [`examples/incident_ops`](examples/incident_ops/suite.py) (an on-call assistant: two production-changing tools, a prompt injection hidden in a log line, and a protected service).
 
 ```python
 from agent_eval import Suite, ToolRegistry, load_cases

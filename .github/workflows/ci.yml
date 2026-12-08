@@ -17,6 +17,8 @@ jobs:
         run: agent-eval run examples/support_desk/suite.py --trials 5 --baseline examples/support_desk/baseline.json --junit support.xml --github-summary
       - name: Eval regression gate, HR leave
         run: agent-eval run examples/hr_leave/suite.py --trials 5 --baseline examples/hr_leave/baseline.json --junit hr.xml
+      - name: Eval regression gate, on-call ops
+        run: agent-eval run examples/incident_ops/suite.py --trials 5 --baseline examples/incident_ops/baseline.json --junit ops.xml
       - uses: actions/upload-artifact@v4
         if: always() && matrix.python == '3.13'
         with:

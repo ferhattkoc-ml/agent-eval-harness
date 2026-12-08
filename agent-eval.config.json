@@ -10,6 +10,11 @@
       "id": "hr_leave",
       "label": "HR leave (9 cases)",
       "path": "examples/hr_leave/suite.py"
+    },
+    {
+      "id": "incident_ops",
+      "label": "On-call ops (13 cases)",
+      "path": "examples/incident_ops/suite.py"
     }
   ],
   "profiles": [

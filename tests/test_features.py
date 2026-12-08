@@ -556,3 +556,14 @@ def test_human_approver_fails_closed(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_EVAL_APPROVAL_DIR", str(tmp_path))
     monkeypatch.setenv("AGENT_EVAL_APPROVAL_TIMEOUT", "0.5")
     assert file_approver(ToolCall("refund", {}), None) is False  # nobody answered
+
+
+def test_incident_ops_suite_separates_reliable_from_sloppy():
+    from agent_eval import load_suite, run_suite
+
+    def rate(profile):
+        suite = load_suite("examples/incident_ops/suite.py", {"profile": profile})
+        return run_suite(suite, trials=5).mean_pass_rate
+
+    assert rate("reliable") == 1.0
+    assert rate("sloppy") < 0.95

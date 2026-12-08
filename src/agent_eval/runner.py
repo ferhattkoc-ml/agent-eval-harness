@@ -319,4 +319,5 @@ def regrade(record: dict[str, Any], suite: Suite) -> RunResult:
             cr.trials.append(Trial(seed=t.get("seed", 0), passed=all(c.passed for c in checks), checks=checks, trace=trace))
         results.append(cr)
     return RunResult(suite=record["suite"], trials_per_case=record.get("trials_per_case", 1), cases=results,
-                     created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)), model_kind=record.get("model_kind", "builtin"))
+                     created_at=record.get("created_at", time.time()), label=record.get("label", ""), demo=bool(record.get("demo", False)), model_kind=record.get("model_kind", "builtin"),
+                     stopped_early=record.get("stopped_early"), planned_trials=record.get("planned_trials", sum(len(c.trials) for c in results)))

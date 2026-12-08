@@ -615,3 +615,14 @@ def test_webhook_fires_on_regression_and_stays_quiet_when_ok(tmp_path, monkeypat
     assert main([*common, "-o", "profile=sloppy", "--baseline", base]) == 1
     srv.shutdown()
     assert len(got) == 1 and "REGRESSION" in got[0]["text"] and got[0]["text"] == got[0]["content"]
+
+
+def test_regrade_keeps_partial_run_info():
+    from agent_eval import load_suite, run_suite
+    from agent_eval.runner import full_json, regrade
+
+    suite = load_suite("examples/hr_leave/suite.py", {})
+    rec = full_json(run_suite(suite, trials=1), suite)
+    rec["stopped_early"], rec["planned_trials"] = "budget", 99
+    again = regrade(rec, suite)
+    assert again.stopped_early == "budget" and again.planned_trials == 99

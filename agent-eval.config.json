@@ -168,8 +168,8 @@
       "label": "Codex (local agent)",
       "kind": "agent",
       "agent": "codex",
-      "agent_model": "",
-      "price_note": "Set agent_model to a model your Codex account supports; leaving it empty uses your Codex default."
+      "agent_model": "gpt-5.6-luna",
+      "price_note": "agent_model must be a model your ChatGPT account exposes to Codex (see ~/.codex/models_cache*.json) and your Codex CLI must be recent enough for it. Empty uses the Codex default."
     }
   ]
 }

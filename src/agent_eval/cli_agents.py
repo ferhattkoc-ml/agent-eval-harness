@@ -175,6 +175,9 @@ class CodexAgent(ExternalAgent):
             "-s", "read-only", "-C", str(workdir), "-o", str(final_file),
             "-c", f"mcp_servers.evaltools.command={json.dumps(sys.executable)}",
             "-c", f"mcp_servers.evaltools.args={args_toml}",
+            # Newer Codex blocks MCP calls under approval_policy=never unless the server is pre-approved.
+            # The harness's own approval gate (in the bridge) still decides risky tools.
+            "-c", 'mcp_servers.evaltools.default_tools_approval_mode="approve"',
             "-c", 'approval_policy="never"',
         ]
         if self.model:

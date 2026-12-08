@@ -82,7 +82,7 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
                 const up = !r.partial && r.delta > 1e-9;
                 const Icon = down ? ArrowDownRight : up ? ArrowUpRight : Equal;
                 return (
-                  <tr key={r.id} className="border-b border-line last:border-0 hover:bg-surface-2">
+                  <tr key={r.id} className={`border-b border-line last:border-0 hover:bg-surface-2 ${down || up || r.partial ? "" : "opacity-60"}`}>
                     <td className="px-4 py-2">
                       {b.cases[r.id] ? (
                         <Link href={`/runs/${b.id}/cases/${r.id}`} className="font-mono text-xs font-medium underline-offset-2 hover:underline">

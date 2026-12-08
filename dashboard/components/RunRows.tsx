@@ -22,12 +22,14 @@ export default function RunRows({ runs, t, actions }: { runs: Run[]; t: Dict; ac
         </thead>
         <tbody>
           {runs.map((r) => (
-            <tr key={r.id} className="border-b border-line last:border-0 hover:bg-surface-2">
+            <tr key={r.id} className="group border-b border-line last:border-0 hover:bg-surface-2">
               <td className="px-4 py-2">
                 <Link href={`/runs/${r.id}`} className="font-medium underline-offset-2 hover:underline">
                   {r.label || r.suite}
                 </Link>
-                <span className="ml-2 font-mono text-xs text-subtle">{r.suite}</span>
+                <span className="ml-2 font-mono text-xs text-subtle" title={r.suite}>
+                  {r.suite.split("[")[0]}
+                </span>
                 {r.stopped_early ? (
                   <span className="ml-2">
                     <Chip>{r.stopped_early === "budget" ? t.partial.budget : t.partial.cancelled}</Chip>
@@ -45,7 +47,9 @@ export default function RunRows({ runs, t, actions }: { runs: Run[]; t: Dict; ac
                 {r.reliable_cases}/{Object.keys(r.cases).length}
               </td>
               <td className="num px-4 py-2 font-mono text-muted">{money(r.total_cost)}</td>
-              {actions ? <td className="px-4 py-1 text-right">{actions(r)}</td> : null}
+              {actions ? (
+                <td className="px-4 py-1 text-right opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">{actions(r)}</td>
+              ) : null}
             </tr>
           ))}
         </tbody>

@@ -4,6 +4,7 @@ import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { listProfiles, listSuites } from "@/lib/config";
 import { useT } from "@/lib/i18n";
 import { listJobs } from "@/lib/jobs";
+import { profileLabel, suiteLabel } from "@/lib/labels";
 import { isReadOnly } from "@/lib/runs";
 
 export const dynamic = "force-dynamic";
@@ -33,8 +34,8 @@ export default async function RunPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="min-w-0 p-4 lg:col-span-2">
           <RunForm
-            suites={suites.map((s) => ({ id: s.id, label: s.label }))}
-            profiles={profiles}
+            suites={suites.map((s) => ({ id: s.id, label: suiteLabel(s.id, s.label, t.locale) }))}
+            profiles={profiles.map((p) => ({ ...p, label: profileLabel(p.id, p.label, t.locale) }))}
             readOnly={readOnly}
             text={{
               suite: r.suite, model: r.model, trials: r.trials, workers: r.workers, budget: r.budget, budgetHint: r.budgetHint, noLimit: r.noLimit,
@@ -43,7 +44,7 @@ export default async function RunPage() {
               priceNotSet: r.priceNotSet, ready: r.ready, notReady: r.notReady, perK: r.perM, pickModel: r.pickModel,
               kindMock: r.kinds.mock, kindApi: r.kinds.api, kindAgent: r.kinds.agent, problemKey: r.problemKey, problemModel: r.problemModel,
               priceChecked: r.priceChecked, priceStale: r.priceStale, priceNote: r.priceNote, priceSource: r.priceSource,
-              pickMany: r.pickMany, startMany: r.startMany, budgetEach: r.budgetEach, humanApproval: r.humanApproval, humanApprovalHint: r.humanApprovalHint,
+              notReadyGroup: r.notReadyGroup, priceDetails: r.priceDetails, pickMany: r.pickMany, startMany: r.startMany, budgetEach: r.budgetEach, humanApproval: r.humanApproval, humanApprovalHint: r.humanApprovalHint,
             }}
           />
         </Card>

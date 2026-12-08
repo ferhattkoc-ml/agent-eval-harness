@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { ChevronRight, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge } from "./ui";
@@ -12,7 +12,7 @@ export type RunFormText = {
   keySet: string; keyMissing: string; noKey: string; priceNotSet: string; ready: string; notReady: string; perK: string; pickModel: string;
   kindMock: string; kindApi: string; kindAgent: string; problemKey: string; problemModel: string;
   priceChecked: string; priceStale: string; priceNote: string; priceSource: string;
-  pickMany: string; startMany: string; budgetEach: string; humanApproval: string; humanApprovalHint: string;
+  pickMany: string; startMany: string; budgetEach: string; humanApproval: string; humanApprovalHint: string; notReadyGroup: string; priceDetails: string;
 };
 
 type Props = { suites: { id: string; label: string }[]; profiles: ProfileView[]; text: RunFormText; readOnly: boolean };
@@ -102,70 +102,96 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
       </label>
 
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-xs font-medium text-muted">
+        <legend className="mb-2 text-xs font-medium text-muted">
           {text.model} <span className="font-normal text-subtle">· {text.pickMany}</span>
         </legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {profiles.map((p) => {
-            const checked = picked.includes(p.id);
+        <div className="grid gap-3">
+          {(["mock", "api", "agent"] as const).map((kind) => {
+            const rows = profiles.filter((p) => p.kind === kind && !p.problem);
+            if (rows.length === 0) return null;
             return (
-              <label
-                key={p.id}
-                className={`flex gap-2 rounded-lg border p-3 text-sm ${p.problem ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-2"} ${checked ? "border-fg bg-surface-2" : "border-line"}`}
-              >
-                <input
-                  type="checkbox"
-                  name="profile"
-                  value={p.id}
-                  checked={checked}
-                  disabled={!!p.problem}
-                  onChange={() => setPicked((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : cur.length >= 6 ? cur : [...cur, p.id]))}
-                  className="mt-1"
-                />
-                <span className="min-w-0">
-                  <span className="block font-medium">{p.label}</span>
-                  <span className="block truncate font-mono text-xs text-subtle">
-                    {kindText(p.kind)}
-                    {p.model ? ` · ${p.model}` : ""}
-                  </span>
-                  <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {p.kind === "api" ? (p.key_set ? <Badge kind="pass">{text.keySet}</Badge> : <Badge kind="fail">{text.keyMissing}</Badge>) : <Badge kind="neutral">{text.noKey}</Badge>}
-                    {p.kind !== "mock" ? (
-                      p.priced ? (
-                        <span className="num font-mono text-[11px] text-muted">
-                          ${p.price_in} / ${p.price_out} {text.perK}
-                        </span>
-                      ) : p.kind === "api" ? (
-                        <Badge kind="warn">{text.priceNotSet}</Badge>
-                      ) : null
-                    ) : null}
-                  </span>
-                  {p.price_checked ? (
-                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
-                      {text.priceChecked} {p.price_checked}
-                      {Date.now() - Date.parse(p.price_checked) > 30 * 86400000 ? <Badge kind="warn">{text.priceStale}</Badge> : null}
-                      {p.price_source ? (
-                        <a href={p.price_source} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
-                          {text.priceSource}
-                        </a>
-                      ) : null}
-                    </span>
-                  ) : null}
-                  {p.price_note ? (
-                    <details className="mt-1 text-[11px] text-subtle">
-                      <summary className="cursor-pointer underline-offset-2 hover:text-fg hover:underline">{text.priceNote}</summary>
-                      <span className="mt-1 block">{p.price_note}</span>
-                    </details>
-                  ) : null}
-                  {p.problem ? <span className="mt-1 block text-xs text-fail">{problemText(p)}</span> : null}
-                </span>
-              </label>
+              <div key={kind}>
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-subtle">{kindText(kind)}</p>
+                <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
+                  {rows.map((p) => {
+                    const checked = picked.includes(p.id);
+                    const stale = !!p.price_checked && Date.now() - Date.parse(p.price_checked) > 30 * 86400000;
+                    return (
+                      <li key={p.id}>
+                        <label className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-surface-2 ${checked ? "bg-surface-2" : ""}`}>
+                          <input
+                            type="checkbox"
+                            name="profile"
+                            value={p.id}
+                            checked={checked}
+                            onChange={() => setPicked((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : cur.length >= 6 ? cur : [...cur, p.id]))}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{p.label}</span>
+                            {p.model ? <span className="block truncate font-mono text-[11px] text-subtle">{p.model}</span> : null}
+                          </span>
+                          {stale ? <Badge kind="warn">{text.priceStale}</Badge> : null}
+                          {p.kind === "api" && !p.priced ? <Badge kind="warn">{text.priceNotSet}</Badge> : null}
+                          {p.priced && p.kind !== "mock" ? (
+                            <span className="num shrink-0 font-mono text-[11px] text-muted" title={text.perK}>
+                              ${p.price_in} / ${p.price_out}
+                            </span>
+                          ) : null}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             );
           })}
         </div>
+
+        {profiles.some((p) => p.problem) ? (
+          <details className="group mt-3 text-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted hover:text-fg">
+              <ChevronRight aria-hidden size={14} className="transition-transform group-open:rotate-90" />{text.notReadyGroup.replace("{n}", String(profiles.filter((p) => p.problem).length))}</summary>
+            <ul className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line opacity-80">
+              {profiles
+                .filter((p) => p.problem)
+                .map((p) => (
+                  <li key={p.id} className="flex min-h-11 items-center gap-3 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                    <span className="shrink-0 text-xs text-fail">{problemText(p)}</span>
+                  </li>
+                ))}
+            </ul>
+          </details>
+        ) : null}
+
+        {profiles.some((p) => p.price_checked || p.price_note) ? (
+          <details className="group mt-2 text-xs text-subtle">
+            <summary className="flex cursor-pointer list-none items-center gap-1 font-medium text-muted hover:text-fg">
+              <ChevronRight aria-hidden size={14} className="transition-transform group-open:rotate-90" />{text.priceDetails}</summary>
+            <ul className="mt-2 grid gap-2">
+              {profiles
+                .filter((p) => p.price_checked || p.price_note)
+                .map((p) => (
+                  <li key={p.id}>
+                    <span className="font-medium text-muted">{p.label}</span>
+                    {p.price_checked ? <span> · {text.priceChecked} {p.price_checked}</span> : null}
+                    {p.price_source ? (
+                      <>
+                        {" · "}
+                        <a href={p.price_source} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
+                          {text.priceSource}
+                        </a>
+                      </>
+                    ) : null}
+                    {p.price_note ? <span className="block">{p.price_note}</span> : null}
+                  </li>
+                ))}
+            </ul>
+          </details>
+        ) : null}
       </fieldset>
 
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-muted">
           {text.trials}
           <input type="number" min={1} max={100} value={trials} onChange={(e) => setTrials(Math.max(1, Math.min(100, Number(e.target.value) || 1)))} className={`${field} w-28`} />
@@ -175,8 +201,8 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
           <input type="number" min={1} max={8} value={workers} onChange={(e) => setWorkers(Math.max(1, Math.min(8, Number(e.target.value) || 1)))} className={`${field} w-28`} />
         </label>
         {needsBudget ? (
-          <div className="flex flex-col gap-1 text-xs font-medium text-muted">
-            <label htmlFor="budget">{chosen.length > 1 ? `${text.budget} (${text.budgetEach})` : text.budget}</label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+            {chosen.length > 1 ? `${text.budget} (${text.budgetEach})` : text.budget}
             <input
               id="budget"
               inputMode="decimal"
@@ -187,40 +213,33 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
                 if (e.target.value.trim() !== "") setNoLimit(false);
               }}
               aria-describedby="budget-hint"
-              className={`${field} w-36`}
+              className={`${field} w-40`}
             />
-            <span id="budget-hint" className="max-w-xs text-[11px] font-normal text-subtle">
-              {text.budgetHint}
-            </span>
-            <label className="mt-1 flex items-center gap-1.5 font-normal text-muted">
-              <input
-                type="checkbox"
-                checked={noLimit}
-                disabled={budget.trim() !== ""}
-                onChange={(e) => setNoLimit(e.target.checked)}
-              />
-              {text.noLimit}
-            </label>
-          </div>
+          </label>
         ) : null}
       </div>
+      {needsBudget ? (
+        <p id="budget-hint" className="-mt-2 text-[11px] text-subtle">
+          {text.budgetHint}
+        </p>
+      ) : null}
 
-      {needsBudget && budgetNum === null && !noLimit ? <p className="text-xs text-warn">{text.needBudget}</p> : null}
-      {needsBudget && noLimit && budgetNum === null ? <p className="text-xs text-warn">{text.noLimitWarn}</p> : null}
-
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={human} onChange={(e) => setHuman(e.target.checked)} />
-        <span>
-          {text.humanApproval}
-          <span className="block text-[11px] text-subtle">{text.humanApprovalHint}</span>
-        </span>
-      </label>
-
-      <div className="rounded-lg border border-line bg-surface-2 p-3 text-sm">
-        <span className="text-xs font-medium text-subtle">{text.estimate}: </span>
-        <span className="num font-mono font-semibold">{estimate?.cost === null || estimate === null ? text.estimateUnknown : `$${estimate.cost.toFixed(4)}`}</span>
-        {estimate ? <span className="ml-2 text-xs text-muted">({estimate.basis})</span> : null}
-        <p className="mt-1 text-[11px] text-subtle">{text.estimateNote}</p>
+      <div className="grid gap-2 text-sm">
+        {needsBudget ? (
+          <label className="flex items-center gap-2 text-muted">
+            <input type="checkbox" checked={noLimit} disabled={budget.trim() !== ""} onChange={(e) => setNoLimit(e.target.checked)} />
+            {text.noLimit}
+          </label>
+        ) : null}
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={human} onChange={(e) => setHuman(e.target.checked)} />
+          <span>
+            {text.humanApproval}
+            <span className="block text-[11px] text-subtle">{text.humanApprovalHint}</span>
+          </span>
+        </label>
+        {needsBudget && budgetNum === null && !noLimit ? <p className="text-xs text-warn">{text.needBudget}</p> : null}
+        {needsBudget && noLimit && budgetNum === null ? <p className="text-xs text-warn">{text.noLimitWarn}</p> : null}
       </div>
 
       {error ? (
@@ -229,7 +248,7 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
         </p>
       ) : null}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
         <button
           type="submit"
           disabled={!canStart}
@@ -238,6 +257,10 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
           <Play aria-hidden size={14} />
           {busy ? text.starting : chosen.length > 1 ? text.startMany.replace("{n}", String(chosen.length)) : text.start}
         </button>
+        <span className="text-sm" title={text.estimateNote}>
+          <span className="text-xs font-medium text-subtle">{text.estimate}: </span>
+          <span className="num font-mono font-semibold">{estimate?.cost === null || estimate === null ? text.estimateUnknown : `$${estimate.cost.toFixed(4)}`}</span>
+        </span>
         {readOnly ? <span className="text-xs text-subtle">{text.readOnly}</span> : null}
         {chosen.length === 0 ? <span className="text-xs text-subtle">{text.pickModel}</span> : null}
       </div>

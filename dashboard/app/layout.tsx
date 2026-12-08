@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fira_Code, Fira_Sans } from "next/font/google";
+import ApprovalPanel from "@/components/ApprovalPanel";
 import Nav from "@/components/Nav";
 import { useT } from "@/lib/i18n";
 import "./globals.css";
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main id="main" className="fade-in mx-auto max-w-6xl px-4 py-6 sm:px-6">
           {children}
         </main>
+        <ApprovalPanel text={t.approval} />
       </body>
     </html>
   );

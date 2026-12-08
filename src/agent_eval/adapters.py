@@ -97,7 +97,9 @@ class OpenAICompatLLM:
         max_tokens: int | None = None,
         temperature: float | None = None,
         extra_headers: dict[str, str] | None = None,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
+        self.extra_body = extra_body or {}
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model, self.api_key, self.timeout = model, api_key, timeout
         self.max_tokens, self.temperature = max_tokens, temperature
@@ -108,9 +110,11 @@ class OpenAICompatLLM:
         if tools:
             body["tools"] = [{"type": "function", "function": {k: t[k] for k in ("name", "description", "parameters")}} for t in tools]
         if self.max_tokens:
-            body["max_tokens"] = self.max_tokens
+            # OpenAI's newer models reject `max_tokens`; every other compatible server still expects it.
+            body["max_completion_tokens" if "api.openai.com" in self.url else "max_tokens"] = self.max_tokens
         if self.temperature is not None:
             body["temperature"] = self.temperature
+        body.update(self.extra_body)  # profile-level provider knobs, e.g. {"reasoning_effort": "none"}
         headers = dict(self.extra_headers)
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"

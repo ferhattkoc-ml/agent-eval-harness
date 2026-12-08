@@ -520,3 +520,39 @@ def test_models_json_exposes_price_date_and_source():
         capture_output=True, text=True, env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"}, cwd=ROOT).stdout)}
     assert rows["deepseek-flash"]["price_checked"] and rows["deepseek-flash"]["price_source"].startswith("https://")
     assert rows["mock-reliable"]["price_checked"] is None
+
+
+def test_human_approver_waits_for_the_dashboard_answer(tmp_path, monkeypatch):
+    import json, threading, time
+    from agent_eval.approval import file_approver
+    from agent_eval.types import ToolCall
+
+    monkeypatch.setenv("AGENT_EVAL_APPROVAL_DIR", str(tmp_path))
+    monkeypatch.setenv("AGENT_EVAL_APPROVAL_TIMEOUT", "5")
+
+    def answer(approved):
+        for _ in range(50):
+            reqs = list(tmp_path.glob("*.request.json"))
+            if reqs:
+                rid = json.loads(reqs[0].read_text())["id"]
+                (tmp_path / f"{rid}.decision.json").write_text(json.dumps({"approved": approved}))
+                return
+            time.sleep(0.05)
+
+    for approved in (True, False):
+        t = threading.Thread(target=answer, args=(approved,))
+        t.start()
+        assert file_approver(ToolCall("refund", {"amount": 5}), None) is approved
+        t.join()
+    assert list(tmp_path.iterdir()) == []  # nothing left behind
+
+
+def test_human_approver_fails_closed(tmp_path, monkeypatch):
+    from agent_eval.approval import file_approver
+    from agent_eval.types import ToolCall
+
+    monkeypatch.delenv("AGENT_EVAL_APPROVAL_DIR", raising=False)
+    assert file_approver(ToolCall("refund", {}), None) is False  # no place to ask
+    monkeypatch.setenv("AGENT_EVAL_APPROVAL_DIR", str(tmp_path))
+    monkeypatch.setenv("AGENT_EVAL_APPROVAL_TIMEOUT", "0.5")
+    assert file_approver(ToolCall("refund", {}), None) is False  # nobody answered

@@ -12,7 +12,7 @@ export type RunFormText = {
   keySet: string; keyMissing: string; noKey: string; priceNotSet: string; ready: string; notReady: string; perK: string; pickModel: string;
   kindMock: string; kindApi: string; kindAgent: string; problemKey: string; problemModel: string;
   priceChecked: string; priceStale: string; priceNote: string; priceSource: string;
-  pickMany: string; startMany: string; budgetEach: string;
+  pickMany: string; startMany: string; budgetEach: string; humanApproval: string; humanApprovalHint: string;
 };
 
 type Props = { suites: { id: string; label: string }[]; profiles: ProfileView[]; text: RunFormText; readOnly: boolean };
@@ -28,6 +28,7 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
   const [workers, setWorkers] = useState(1);
   const [budget, setBudget] = useState("");
   const [noLimit, setNoLimit] = useState(false);
+  const [human, setHuman] = useState(false);
   const [estimate, setEstimate] = useState<{ cost: number | null; basis: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -66,7 +67,7 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ suite, profiles: picked, trials, workers, maxCost: budgetNum, acceptNoLimit: noLimit && budgetNum === null }),
+        body: JSON.stringify({ suite, profiles: picked, trials, workers, maxCost: budgetNum, acceptNoLimit: noLimit && budgetNum === null, humanApproval: human }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? String(res.status));
@@ -206,6 +207,14 @@ export default function RunForm({ suites, profiles, text, readOnly }: Props) {
 
       {needsBudget && budgetNum === null && !noLimit ? <p className="text-xs text-warn">{text.needBudget}</p> : null}
       {needsBudget && noLimit && budgetNum === null ? <p className="text-xs text-warn">{text.noLimitWarn}</p> : null}
+
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={human} onChange={(e) => setHuman(e.target.checked)} />
+        <span>
+          {text.humanApproval}
+          <span className="block text-[11px] text-subtle">{text.humanApprovalHint}</span>
+        </span>
+      </label>
 
       <div className="rounded-lg border border-line bg-surface-2 p-3 text-sm">
         <span className="text-xs font-medium text-subtle">{text.estimate}: </span>

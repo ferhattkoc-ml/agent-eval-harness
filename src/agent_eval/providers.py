@@ -36,6 +36,7 @@ def make_llm_factory(
     max_tokens: int = 1024,
     temperature: float | None = None,
     timeout: float = 120.0,
+    extra_body: dict | None = None,
 ) -> Callable[[int], LLM]:
     if provider not in PROVIDERS:
         raise SystemExit(f"unknown provider '{provider}'. Known: {', '.join(sorted(PROVIDERS))}")
@@ -53,6 +54,6 @@ def make_llm_factory(
     def factory(seed: int) -> LLM:
         if kind == "anthropic":
             return AnthropicLLM(model, key or "", base_url=url, max_tokens=max_tokens, temperature=temperature, timeout=timeout)
-        return OpenAICompatLLM(url, model, key, timeout=timeout, max_tokens=max_tokens, temperature=temperature)
+        return OpenAICompatLLM(url, model, key, timeout=timeout, max_tokens=max_tokens, temperature=temperature, extra_body=extra_body)
 
     return factory

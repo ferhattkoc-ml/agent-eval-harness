@@ -53,6 +53,7 @@ def _apply_profile(args: argparse.Namespace, options: dict[str, str]) -> None:
         args.model = args.model or prof.get("model")
         args.base_url = args.base_url or prof.get("base_url")
         args.api_key_env = args.api_key_env or prof.get("api_key_env")
+        args.extra_body = prof.get("extra_body")
     elif kind == "agent":
         args.agent = args.agent or prof.get("agent")
         args.agent_model = args.agent_model or prof.get("agent_model") or None
@@ -68,13 +69,18 @@ def _run_one(args: argparse.Namespace) -> int:
     if args.profile:
         _apply_profile(args, options)
     suite = load_suite(args.suite, options)
+    if getattr(args, "approver", None):
+        suite.approver_for(args.approver)  # unknown names fail now, not mid-run
+        for case in suite.cases:
+            case.approver = args.approver
     if args.provider and args.agent:
         raise SystemExit("use either --provider (API model) or --agent (external agent), not both")
     if args.provider:
         if not args.model:
             raise SystemExit("--provider needs --model")
         suite.llm_factory = make_llm_factory(
-            args.provider, args.model, base_url=args.base_url, api_key_env=args.api_key_env, timeout=args.timeout
+            args.provider, args.model, base_url=args.base_url, api_key_env=args.api_key_env, timeout=args.timeout,
+            extra_body=getattr(args, "extra_body", None),
         )
         suite.name = f"{suite.name.split('[')[0]}[{args.provider}:{args.model}]"
     if args.agent:
@@ -373,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--config", default=DEFAULT_CONFIG, help=f"profiles file (default {DEFAULT_CONFIG})")
     run.add_argument("--env-file", default=".env", help="load API keys from this file if it exists (default .env; never overrides real environment variables)")
     run.add_argument("--max-cost", type=float, default=None, metavar="USD", help="hard budget: stop starting new trials once this much has been spent; the partial run is saved")
+    run.add_argument("--approver", help="use this approver for every case instead of the one the case names (approve, deny, human). `human` waits for an answer from the dashboard")
     run.add_argument("--progress", metavar="FILE", help="write live progress JSON here (used by the dashboard)")
     run.add_argument("--provider", help="evaluate an API model: anthropic, openai, openrouter, groq, together, mistral, deepseek, gemini, ollama, lmstudio, custom")
     run.add_argument("--model", help="model name for --provider")

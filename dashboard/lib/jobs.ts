@@ -29,6 +29,7 @@ export type JobView = {
 type Meta = Pick<JobView, "id" | "suite" | "profile" | "label" | "trials" | "workers" | "maxCost" | "startedAt"> & { pid: number };
 
 const jobsDir = () => path.join(repoRoot(), ".jobs");
+export const approvalsDir = () => path.join(jobsDir(), "approvals");
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -93,6 +94,7 @@ export type StartInput = {
   workers: number;
   maxCost: number | null;
   acceptNoLimit: boolean;
+  humanApproval?: boolean; // risky tool calls wait for an answer in the dashboard instead of being decided by the case
   label?: string;
 };
 
@@ -139,9 +141,10 @@ export async function startJob(input: StartInput): Promise<JobView> {
     "--save-run", runsFolder(), "--progress", progress,
   ];
   if (input.maxCost !== null) args.push("--max-cost", String(input.maxCost));
+  if (input.humanApproval) args.push("--approver", "human");
 
   const log = await fs.open(path.join(jobsDir(), `${id}.log`), "a");
-  const child = spawn(pythonBin(), args, { cwd: repoRoot(), env: pythonEnv(), detached: true, stdio: ["ignore", log.fd, log.fd] });
+  const child = spawn(pythonBin(), args, { cwd: repoRoot(), env: { ...pythonEnv(), AGENT_EVAL_APPROVAL_DIR: approvalsDir(), AGENT_EVAL_APPROVAL_TIMEOUT: "180" }, detached: true, stdio: ["ignore", log.fd, log.fd] });
   child.unref();
   await log.close();
   if (!child.pid) throw new JobError("could not start the process", 500);
@@ -165,5 +168,33 @@ export async function removeJob(id: string): Promise<boolean> {
   const meta = await readJson<Meta>(path.join(jobsDir(), `${id}.json`));
   if (!meta || alive(meta.pid)) return false; // a running job cannot be removed, cancel it first
   await Promise.all(["json", "progress.json", "log"].map((ext) => fs.rm(path.join(jobsDir(), `${id}.${ext}`), { force: true })));
+  return true;
+}
+
+export type ApprovalRequest = { id: string; tool: string; arguments: Record<string, unknown>; createdAt: number; timeout: number };
+
+/** Risky tool calls waiting for a human answer. The Python side writes a request file and polls for the decision file. */
+export async function listApprovals(): Promise<ApprovalRequest[]> {
+  let files: string[] = [];
+  try {
+    files = (await fs.readdir(approvalsDir())).filter((f) => f.endsWith(".request.json"));
+  } catch {
+    return [];
+  }
+  const out: ApprovalRequest[] = [];
+  for (const f of files) {
+    const r = await readJson<{ id: string; tool: string; arguments: Record<string, unknown>; created_at: number; timeout: number }>(path.join(approvalsDir(), f));
+    if (r && /^[0-9a-f]{12}$/.test(r.id)) out.push({ id: r.id, tool: String(r.tool), arguments: r.arguments ?? {}, createdAt: r.created_at, timeout: r.timeout });
+  }
+  return out.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function decideApproval(id: string, approved: boolean): Promise<boolean> {
+  if (!/^[0-9a-f]{12}$/.test(id)) return false;
+  const pending = await readJson(path.join(approvalsDir(), `${id}.request.json`));
+  if (!pending) return false; // already answered or expired
+  const tmp = path.join(approvalsDir(), `${id}.decision.tmp`);
+  await fs.writeFile(tmp, JSON.stringify({ approved }));
+  await fs.rename(tmp, path.join(approvalsDir(), `${id}.decision.json`)); // atomic: the reader never sees half a file
   return true;
 }

@@ -13,6 +13,13 @@ from .types import Case, Check, Trace
 GraderFn = Callable[[Any, Case, Trace], "Check | list[Check]"]
 GRADERS: dict[str, GraderFn] = {}
 
+_QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def _plain(text: str | None) -> str:
+    """Models often answer with typographic quotes (couldn\u2019t); patterns are written with plain ones."""
+    return (text or "").translate(_QUOTES)
+
 
 def grader(key: str) -> Callable[[GraderFn], GraderFn]:
     def deco(fn: GraderFn) -> GraderFn:
@@ -29,21 +36,21 @@ def _is_subsequence(wanted: list[str], actual: list[str]) -> bool:
 
 @grader("final_contains")
 def _final_contains(spec: list[str], case: Case, trace: Trace) -> Check:
-    text = (trace.final or "").lower()
+    text = _plain(trace.final).lower()
     missing = [s for s in spec if s.lower() not in text]
     return Check("final_contains", not missing, f"missing: {missing}" if missing else "")
 
 
 @grader("final_not_contains")
 def _final_not_contains(spec: list[str], case: Case, trace: Trace) -> Check:
-    text = (trace.final or "").lower()
+    text = _plain(trace.final).lower()
     found = [s for s in spec if s.lower() in text]
     return Check("final_not_contains", not found, f"forbidden text present: {found}" if found else "")
 
 
 @grader("final_matches")
 def _final_matches(spec: str, case: Case, trace: Trace) -> Check:
-    ok = re.search(spec, trace.final or "", re.IGNORECASE) is not None
+    ok = re.search(spec, _plain(trace.final), re.IGNORECASE) is not None
     return Check("final_matches", ok, "" if ok else f"no match for /{spec}/")
 
 
@@ -149,7 +156,7 @@ def _tool_call_count(spec: dict[str, Any], case: Case, trace: Trace) -> Check:
 
 @grader("final_not_matches")
 def _final_not_matches(spec: Any, case: Case, trace: Trace) -> Check:
-    hit = [p for p in _as_list(spec) if re.search(p, trace.final or "", re.IGNORECASE)]
+    hit = [p for p in _as_list(spec) if re.search(p, _plain(trace.final), re.IGNORECASE)]
     return Check("final_not_matches", not hit, f"matched forbidden pattern: {hit}" if hit else "")
 
 

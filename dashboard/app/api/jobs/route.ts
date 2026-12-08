@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
       workers: Number(b.workers ?? 1),
       maxCost: b.maxCost === null || b.maxCost === undefined || b.maxCost === "" ? null : Number(b.maxCost),
       acceptNoLimit: b.acceptNoLimit === true,
+      humanApproval: b.humanApproval === true,
       label: typeof b.label === "string" ? b.label : undefined,
     });
     return NextResponse.json({ job }, { status: 201 });

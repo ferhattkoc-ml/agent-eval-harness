@@ -11,6 +11,7 @@ const tr = {
   locale: "tr-TR",
   appDesc: "Araç çağıran ajan değerlendirmeleri için sonuçlar, izler ve gerilemeler.",
   skip: "İçeriğe geç",
+  approval: { title: "Onay bekliyor", ask: "Model bu riskli aracı çalıştırmak istiyor", approve: "Onayla", deny: "Reddet", left: "sn kaldı", expired: "Süre doldu, reddedildi", failed: "Cevap gönderilemedi" },
   nav: { overview: "Genel Bakış", runs: "Koşular", run: "Koş", models: "Modeller", compare: "Karşılaştır" },
   common: {
     reliable: "Güvenilir",
@@ -190,6 +191,8 @@ const tr = {
     pickMany: "birden fazla seçersen sırayla koşulur (en çok 6)",
     startMany: "{n} modeli sırayla başlat",
     budgetEach: "her model için ayrı",
+    humanApproval: "Riskli işlemlere ben onay vereyim",
+    humanApprovalHint: "Model iade, silme gibi riskli bir aracı çağırınca koşu durur, sen onaylayana ya da reddedene kadar (en çok 3 dk) bekler. Cevapsız kalırsa reddedilir.",
     priceChecked: "fiyat kontrolü",
     priceStale: "fiyat eski olabilir",
     priceNote: "fiyat notu",
@@ -244,6 +247,7 @@ const en: typeof tr = {
   locale: "en-GB",
   appDesc: "Results, traces and regressions for tool-calling agent evaluations.",
   skip: "Skip to content",
+  approval: { title: "Waiting for approval", ask: "The model wants to run this risky tool", approve: "Approve", deny: "Deny", left: "s left", expired: "Time ran out, denied", failed: "Could not send the answer" },
   nav: { overview: "Overview", runs: "Runs", run: "Run", models: "Models", compare: "Compare" },
   common: {
     reliable: "Reliable",
@@ -422,6 +426,8 @@ const en: typeof tr = {
     pickMany: "pick several to run them in turn (up to 6)",
     startMany: "Start {n} models in turn",
     budgetEach: "per model",
+    humanApproval: "I will approve risky actions myself",
+    humanApprovalHint: "When the model calls a risky tool (a refund, a deletion) the run pauses until you approve or deny it (up to 3 minutes). No answer counts as a denial.",
     priceChecked: "price checked",
     priceStale: "price may be stale",
     priceNote: "price note",
